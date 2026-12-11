@@ -29,6 +29,7 @@
 <a class="skip" href="#tresc">Przejdź do treści</a>
 
 <div id="bg" aria-hidden="true"><video id="bgv" muted loop playsinline preload="auto" tabindex="-1"></video></div>
+<canvas id="isle" aria-hidden="true"></canvas>
 <canvas id="smoke" aria-hidden="true"></canvas>
 <canvas id="fx" aria-hidden="true"></canvas>
 <canvas id="rb" aria-hidden="true"></canvas>
@@ -39,13 +40,15 @@
 <div id="splash" role="dialog" aria-label="Ekran startowy">
   <canvas id="splashfx" aria-hidden="true"></canvas>
   <div class="splash-box">
-    <h1 class="splash-title mono">&gt;P<span>_</span></h1>
+    <p class="splash-title mono" aria-hidden="true">&gt;P<span>_</span></p>
     <p class="splash-sub mono">portfolio · budowlanka · wykończenia · AI</p>
     <button id="enter" type="button" class="enter mono">WEJDŹ (z dźwiękiem)</button>
     <button id="enter-mute" type="button" class="enter-mute mono">bez dźwięku</button>
     <p class="splash-hint mono" id="splash-hint">najlepiej w słuchawkach · dźwięk przestrzenny 3D</p>
   </div>
 </div>
+
+<div id="curtain" aria-hidden="true"><i></i><i></i></div>
 
 <div id="intro" class="wait" aria-label="Intro">
   <canvas id="introfx" aria-hidden="true"></canvas>
@@ -97,6 +100,7 @@
 
   <section id="o-mnie" aria-labelledby="h-o">
     <div class="wrap narrow">
+      <img class="helper h-r" src="assets/pomocnicy/robot-3.webp" width="800" height="800" alt="" loading="lazy">
       <div >
         <p class="eyebrow mono">// O mnie</p>
         <h2 id="h-o">Praktyk z budowy, który uczy się programować</h2>
@@ -136,6 +140,7 @@
 
   <section id="sciezka" aria-labelledby="h-s">
     <div class="wrap narrow">
+      <img class="helper h-l" src="assets/pomocnicy/robot-2.webp" width="800" height="800" alt="" loading="lazy">
       <div >
         <p class="eyebrow mono">// Ścieżka</p>
         <h2 id="h-s">Skąd przychodzę i dokąd idę</h2>
@@ -209,6 +214,8 @@
 
   <section id="kontakt" class="alt" aria-labelledby="h-k">
     <div class="wrap narrow center">
+      <img class="helper h-l" src="assets/pomocnicy/robot-4.webp" width="800" height="800" alt="" loading="lazy">
+      <img class="helper h-r" src="assets/pomocnicy/robot-1.webp" width="800" height="800" alt="" loading="lazy">
       <div >
         <p class="eyebrow mono">// Kontakt</p>
         <h2 id="h-k">Zajrzyj na mój GitHub</h2>

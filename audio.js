@@ -14,7 +14,7 @@
   var ALIAS = { laser: ['spawanie', 2.3, 0.22], boom: ['puls', 0.5, 0.65], trafienie: ['zatrzask', 1.7, 0.45], swoosh: ['przelot', 1.0, 0.5], eksplozja: ['puls', 0.35, 0.8] };
   var GAP = { dron: 0, spawanie: 2500, zatrzask: 120, gasienice: 0, pajak: 0, puls: 1500, przelot: 1800, start: 4000, hotspot: 100, przejscie: 900, laser: 140, boom: 260, trafienie: 120, swoosh: 1200, eksplozja: 400 };
   var VOL = { dron: 0.5, spawanie: 0.45, zatrzask: 0.6, gasienice: 0.4, pajak: 0.4, puls: 0.6, przelot: 0.6, start: 0.7, hotspot: 0.55, przejscie: 0.55 };
-  var MAXLOOPS = 5, MUSIC_VOL = 0.34, ducked = false;
+  var MAXLOOPS = 5, MUSIC_VOL = 0.34, DUCK = 0.16, VOICE_GAIN = 1.55, ducked = false, vbufs = {}, voiceSrc = null, voiceBus = null;
   var btn = document.getElementById('snd');
   var small = innerWidth < 700 || (navigator.hardwareConcurrency || 8) <= 4;
   var orbs = [], mixM = null, i0 = 0, iDur = 0, scrollAng = 0;
@@ -43,15 +43,15 @@
   // utwór zapętlony z crossfade (planowanie na zegarze AudioContext, więc zgrane także po wyciszeniu/wznowieniu)
   var xfNext = 0, xfBuf = null, xfTimer = 0, XF = 2.5;
   function xfSchedule() {
-    var dur = xfBuf.duration, when = Math.max(xfNext, ac.currentTime + 0.05), src = ac.createBufferSource(), g = ac.createGain();
-    src.buffer = xfBuf; src.connect(g); g.connect(musicGain);
+    var dur = xfBuf.duration / musicRate, when = Math.max(xfNext, ac.currentTime + 0.05), src = ac.createBufferSource(), g = ac.createGain();
+    src.buffer = xfBuf; src.playbackRate.value = musicRate; src.connect(g); g.connect(musicGain);
     g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(1, when + XF); g.gain.setValueAtTime(1, when + dur - XF); g.gain.linearRampToValueAtTime(0, when + dur);
     src.start(when); src.stop(when + dur + 0.1); xfNext = when + dur - XF;
   }
   function startMusic() {
     if (!S.on || bedSrc) return;
     var b = bufs.utwor || bufs['00']; if (!b) return;
-    musicGain.gain.cancelScheduledValues(ac.currentTime); musicGain.gain.setValueAtTime(0, ac.currentTime); musicGain.gain.linearRampToValueAtTime(ducked ? MUSIC_VOL * 0.3 : MUSIC_VOL, ac.currentTime + 2);
+    musicGain.gain.cancelScheduledValues(ac.currentTime); musicGain.gain.setValueAtTime(0, ac.currentTime); musicGain.gain.linearRampToValueAtTime(ducked ? MUSIC_VOL * DUCK : MUSIC_VOL, ac.currentTime + 2);
     if (bufs.utwor && b.duration > 10) {
       xfBuf = b; xfNext = ac.currentTime + 0.05; bedSrc = { xf: true }; xfSchedule(); xfSchedule();
       xfTimer = setInterval(function () { if (ac && xfNext - ac.currentTime < 6) xfSchedule(); }, 1000);
@@ -80,6 +80,33 @@
       orbs.push({ pan: pan, w: (0.14 + i * 0.1) * (i % 2 ? -1 : 1), r: 2.2 + i * 0.45, ph: i * 1.9, ye: 0.5 + i * 0.35, yw: 0.18 + i * 0.07 });
     }
   }
+  // tryb jasny: plaża – fale, mewy i stukot krabów (syntezowane w Web Audio)
+  var mood = false, amb = null, musicRate = 1;
+  function noiseBuf(sec) { var n = Math.floor(ac.sampleRate * sec), b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0), i; for (i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return b; }
+  function startAmb() {
+    if (amb || !ac || !S.on) return;
+    var src = ac.createBufferSource(); src.buffer = noiseBuf(3); src.loop = true; var lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 650;
+    var g = ac.createGain(); g.gain.value = 0.09; var lfo = ac.createOscillator(); lfo.frequency.value = 0.11; var lg = ac.createGain(); lg.gain.value = 0.07; lfo.connect(lg); lg.connect(g.gain);
+    src.connect(lp); lp.connect(g); g.connect(fxGain); src.start(); lfo.start(); amb = { src: src, lfo: lfo, t: 0 };
+    (function gullLoop() { amb && (amb.t = setTimeout(function () { gull(); if (amb) gullLoop(); }, 4500 + Math.random() * 4500)); })();
+  }
+  function stopAmb() { if (!amb) return; try { amb.src.stop(); amb.lfo.stop(); } catch (e) {} clearTimeout(amb.t); amb = null; }
+  function gull() {
+    if (!S.on || !mood || !ac) return;
+    var o = ac.createOscillator(), g = ac.createGain(), p = mkPanner(), t = ac.currentTime; o.type = 'triangle';
+    o.frequency.setValueAtTime(1500, t); o.frequency.linearRampToValueAtTime(2400, t + 0.18); o.frequency.linearRampToValueAtTime(1700, t + 0.5);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.07, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+    p.positionX && (p.positionX.value = (Math.random() - 0.5) * 12, p.positionY.value = 2 + Math.random() * 2, p.positionZ.value = -4);
+    o.connect(g); g.connect(p); p.connect(fxGain); o.start(t); o.stop(t + 0.6);
+  }
+  var clatBuf = null;
+  S.clatter = function (x, y) {
+    if (!S.on || !ac || !mood) return; var now = performance.now(); if (lastT.clat && now - lastT.clat < 90) return; lastT.clat = now;
+    if (!clatBuf) { var n = Math.floor(ac.sampleRate * 0.03); clatBuf = ac.createBuffer(1, n, ac.sampleRate); var d = clatBuf.getChannelData(0); for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2); }
+    var s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), p = mkPanner(); s.buffer = clatBuf; f.type = 'bandpass'; f.frequency.value = 2600 + Math.random() * 1800; f.Q.value = 3; g.gain.value = 0.5; setPos(p, x, y, 2);
+    s.connect(f); f.connect(g); g.connect(p); p.connect(fxGain); s.start(0);
+  };
+  S.setMood = function (light) { mood = !!light; musicRate = mood ? 1.1 : 1; if (bedSrc && bedSrc.playbackRate) bedSrc.playbackRate.value = musicRate; if (S.on) { if (mood) startAmb(); else stopAmb(); } };
   S.intro3D = function (ms) { i0 = performance.now(); iDur = ms; };
   S.setScroll = function (y) { scrollAng = y * 0.0016; };
   function orbit(now) {
@@ -125,10 +152,17 @@
     } };
     loops.push(L); S.tick(); return L;
   };
+  // lektor/kawały: dekodowane nagrania, wzmocnione (+55%) i przepuszczone przez limiter, żeby nie przesterowały
+  S.voice = function (key, onend) {
+    var b = vbufs[key]; if (!S.on || !ac || !b) return false;
+    S.stopVoice(); var src = ac.createBufferSource(); src.buffer = b; src.connect(voiceBus); voiceSrc = src;
+    src.onended = function () { if (voiceSrc === src) { voiceSrc = null; if (onend) onend(); } }; src.start(0); return true;
+  };
+  S.stopVoice = function () { if (voiceSrc) { var v = voiceSrc; voiceSrc = null; try { v.onended = null; v.stop(); } catch (e) {} } };
   S.duck = function (on) {
     ducked = !!on; if (!ac || !musicGain) return;
     var t = ac.currentTime; musicGain.gain.cancelScheduledValues(t); musicGain.gain.setValueAtTime(musicGain.gain.value, t);
-    musicGain.gain.linearRampToValueAtTime(ducked ? MUSIC_VOL * 0.3 : MUSIC_VOL, t + (ducked ? 0.25 : 0.9));
+    musicGain.gain.linearRampToValueAtTime(ducked ? MUSIC_VOL * DUCK : MUSIC_VOL, t + (ducked ? 0.25 : 0.9));
   };
   // jeśli jest assets/muzyka/intro.mp3 (po zbudowaniu muzyka.js): zagraj go raz przy intro, potem pętla utworu
   S.playIntro = function () {
@@ -174,16 +208,19 @@
       if (!master) {
         master = ac.createGain(); an = ac.createAnalyser(); an.fftSize = 512; an.smoothingTimeConstant = 0.6; fft = new Uint8Array(an.frequencyBinCount); wavBuf = new Uint8Array(an.fftSize);
         master.connect(an); an.connect(ac.destination);
+        voiceBus = ac.createGain(); voiceBus.gain.value = VOICE_GAIN; var lim = ac.createDynamicsCompressor(); lim.threshold.value = -10; lim.knee.value = 4; lim.ratio.value = 14; lim.attack.value = 0.002; lim.release.value = 0.15; voiceBus.connect(lim); lim.connect(master);
         musicGain = ac.createGain(); buildMusic3D(); fxGain = ac.createGain(); fxGain.gain.value = 1; fxGain.connect(master);
       }
       ac.resume();
     } catch (e) { ui(); return; }
     S.on = true; ui();
-    document.dispatchEvent(new CustomEvent('snd:change', { detail: true }));
+    document.dispatchEvent(new CustomEvent('snd:change', { detail: true })); if (mood) startAmb();
     if (S.ready) { if (!S.playIntro()) startMusic(); S.play('start'); return; }
     if (!loadP) {
       loadP = loadScript('assets/dzwieki.js', false).then(function () {
         var ks = Object.keys(window.__DZWIEKI); return Promise.all(ks.map(function (k) { return decodeB64(window.__DZWIEKI[k]).then(function (b) { bufs[k] = b; }).catch(function () {}); }));
+      }).then(function () { return loadScript('assets/glos.js', true); }).then(function () {
+        var g = window.__GLOS || {}; return Promise.all(Object.keys(g).map(function (k) { return decodeB64(g[k]).then(function (b) { vbufs[k] = b; }).catch(function () {}); }));
       }).then(function () { return loadScript('assets/muzyka.js', true); }).then(function () { // opcjonalny nowy utwór
         var m = window.__MUZYKA; if (!m) return;
         return Promise.all([m.utwor ? decodeB64(m.utwor).then(function (b) { bufs.utwor = b; }) : 0, m.intro ? decodeB64(m.intro).then(function (b) { bufs.intro = b; S.introMusic = true; }) : 0]).catch(function () {});
@@ -194,7 +231,7 @@
   S.disable = function () {
     if (!S.on) return; S.on = false;
     try { ac.suspend(); } catch (e) {}
-    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    if (window.speechSynthesis) window.speechSynthesis.cancel(); S.stopVoice();
     ui(); document.dispatchEvent(new CustomEvent('snd:change', { detail: false }));
   };
   S.toggle = function () { if (S.on) S.disable(); else { S.enable(); try { ac && ac.resume(); } catch (e) {} } };

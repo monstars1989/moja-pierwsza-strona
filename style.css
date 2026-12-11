@@ -199,11 +199,14 @@ p { margin: 0 0 16px; }
 @keyframes dock { 0% { filter: brightness(1.8); box-shadow: 0 0 0 0 rgba(var(--fx1), .9), 0 0 30px 4px rgba(var(--fx1), .6); } 100% { box-shadow: 0 0 0 16px rgba(var(--fx1), 0); } }
 
 /* tło całej strony: film mózgu (plakat zamiast filmu na telefonie i przy ograniczonym ruchu) */
-#bg { will-change: transform; transform-origin: 62% 46%; position: fixed; inset: -3%; z-index: 0; pointer-events: none; background: #02040a url(assets/wideo/mozg-poster-800.webp) 62% 50% / cover no-repeat; }
+#bg { will-change: transform; transform-origin: 62% 46%; position: fixed; inset: -3%; z-index: 0; pointer-events: none; background: #02040a; }
+#bg::before { content: ""; position: absolute; inset: 0; background: var(--bgposter, url(assets/wideo/mozg-poster-800.webp)) 62% 50% / cover no-repeat; }
 #bg video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 62% 50%; opacity: 0; transition: opacity 1.2s; }
 #bg.vid video { opacity: 1; }
 #bg::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 70% 45%, rgba(2,4,10,.38), rgba(2,4,10,.62) 70%), linear-gradient(rgba(2,4,10,.55), rgba(2,4,10,.7)); }
-:root[data-motyw="jasny"] #bg::after { background: linear-gradient(rgba(238,242,250,.84), rgba(238,242,250,.9)); }
+:root[data-motyw="jasny"] #bg { background: #eef3fb; }
+:root[data-motyw="jasny"] #bg::before, :root[data-motyw="jasny"] #bg video { filter: invert(1) hue-rotate(180deg) saturate(1.25) brightness(1.08) contrast(.9); }
+:root[data-motyw="jasny"] #bg::after { background: linear-gradient(rgba(244,247,251,.58), rgba(244,247,251,.82)); }
 #smoke { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
 
 /* ekran startowy (splash) */
@@ -261,3 +264,88 @@ html:not(.intro) #intro { display: none !important; }
 /* tryb disco (easter egg) */
 .disco-on .card, .disco-on .panel, .disco-on h2, .disco-on .chips li, .disco-on .logo { animation: discoDance .55s ease-in-out infinite alternate !important; }
 @keyframes discoDance { to { transform: translateY(-7px) rotate(.5deg); filter: hue-rotate(70deg) saturate(1.6) brightness(1.15); } }
+
+/* kurtyna dymu na starcie */
+#curtain { display: none; }
+#curtain.show { display: block; position: fixed; inset: 0; z-index: 150; pointer-events: none; overflow: hidden; }
+#curtain i { position: absolute; top: -10%; bottom: -10%; width: 62%; filter: blur(28px); transition: transform 2.6s cubic-bezier(.5,.05,.3,1), opacity 2.6s ease; background: radial-gradient(55% 45% at 50% 30%, rgba(120,190,255,.95), transparent 70%), radial-gradient(60% 50% at 40% 75%, rgba(70,120,255,.9), transparent 72%), radial-gradient(50% 40% at 60% 55%, rgba(200,230,255,.85), transparent 70%), rgba(10,20,50,.92); }
+#curtain i:first-child { left: -4%; }
+#curtain i:last-child { right: -4%; }
+#curtain.open i:first-child { transform: translateX(-115%); opacity: 0; }
+#curtain.open i:last-child { transform: translateX(115%); opacity: 0; }
+
+/* pomocnicy (roboty z pakietu) w marginesach sekcji, tylko szeroki ekran i tryb nocny */
+.helper { display: none; }
+@media (min-width: 1260px) {
+  :root:not([data-motyw="jasny"]) .helper { display: block; position: absolute; width: 200px; height: 200px; top: 30px; pointer-events: auto; -webkit-mask-image: radial-gradient(closest-side, #000 55%, transparent 100%); mask-image: radial-gradient(closest-side, #000 55%, transparent 100%); filter: drop-shadow(0 0 18px rgba(var(--fx1), .45)); transition: transform .4s ease; }
+  .helper.h-r { right: -270px; } .helper.h-l { left: -270px; }
+  .helper:hover { transform: translateY(-8px) scale(1.06) rotate(-2deg); }
+  .wrap.narrow { position: relative; }
+}
+
+/* przejście motywu (fala od przycisku) */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(root) { z-index: 1; } ::view-transition-new(root) { z-index: 2; }
+.theme-flash body { animation: shake .3s steps(2, end); }
+.theme-flash::after { content: ""; position: fixed; inset: 0; z-index: 500; background: #fff; opacity: .55; pointer-events: none; }
+
+/* ===== TRYB JASNY: tropikalna wyspa (drewniane tabliczki, piaskowe panele, krabie rave) ===== */
+:root[data-motyw="jasny"] {
+  --tlo: #f8edcf; --tlo2: rgba(255, 244, 214, .55); --karta: rgba(255, 248, 228, .95); --karta-s: #fff6df;
+  --tekst: #2a1f10; --szary: #55432a; --linia: rgba(150, 105, 45, .35);
+  --akcent: #077079; --akcent2: #c7321f; --zielony: #2c7a31; --na-akcent: #ffffff;
+  --fx1: 0, 140, 150; --fx2: 214, 50, 36; --fx3: 50, 140, 60; --fx4: 238, 160, 20;
+}
+:root[data-motyw="jasny"] #bg, :root[data-motyw="jasny"] #smoke { display: none; }
+#isle { display: none; }
+:root[data-motyw="jasny"] #isle { display: block; position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+/* menu: drewniane, powieszone na linach tabliczki */
+:root[data-motyw="jasny"] .top { background: transparent; border: 0; box-shadow: none; backdrop-filter: none; pointer-events: none; }
+:root[data-motyw="jasny"] .nav { pointer-events: auto; max-width: 980px; margin: 10px auto 0; padding: 8px 14px; border-radius: 12px; transform: rotate(-.35deg);
+  background: repeating-linear-gradient(92deg, #d9a766 0 14px, #cf9a55 14px 15px, #d8a461 15px 31px, #c8924d 31px 32px); border: 2px solid #8a5a26; box-shadow: 0 8px 0 -2px #7a4d1f, 0 16px 28px rgba(90,55,10,.35), inset 0 2px 0 rgba(255,235,190,.6); }
+:root[data-motyw="jasny"] .nav::before, :root[data-motyw="jasny"] .nav::after { content: ""; position: absolute; top: -12px; width: 4px; height: 14px; background: #7a5a2a; border-radius: 2px; }
+:root[data-motyw="jasny"] .nav::before { left: 40px; } :root[data-motyw="jasny"] .nav::after { right: 40px; }
+:root[data-motyw="jasny"] .nav { position: relative; }
+:root[data-motyw="jasny"] .logo { color: #3b2410; text-shadow: 0 1px 0 rgba(255,235,190,.7); }
+:root[data-motyw="jasny"] .links a { color: #3b2410; background: rgba(255, 238, 200, .85); border: 1px solid #a8742f; border-radius: 6px; padding: 6px 12px; font-weight: 700; box-shadow: 0 2px 0 #8a5a26; }
+:root[data-motyw="jasny"] .links a:hover { background: #fff; color: #077079; text-shadow: none; transform: translateY(-1px); }
+:root[data-motyw="jasny"] .snd, :root[data-motyw="jasny"] .theme { background: #fff3d6; border: 2px solid #8a5a26; color: #3b2410; box-shadow: 0 3px 0 #7a4d1f; }
+:root[data-motyw="jasny"] .snd[aria-pressed="true"] { color: #1f6a26; border-color: #2c7a31; }
+:root[data-motyw="jasny"] .snd-hint { color: #3b2410; }
+/* typografia i przyciski */
+:root[data-motyw="jasny"] h1, :root[data-motyw="jasny"] h2, :root[data-motyw="jasny"] h3 { color: #2a1f10; text-shadow: 0 1px 0 rgba(255,245,215,.8); }
+:root[data-motyw="jasny"] .eyebrow { color: #226a2a; }
+:root[data-motyw="jasny"] .lead, :root[data-motyw="jasny"] .sub { color: #3d2f19; }
+:root[data-motyw="jasny"] .grad { background: linear-gradient(90deg, #077079, #c7321f); -webkit-background-clip: text; background-clip: text; filter: none; text-shadow: none; }
+:root[data-motyw="jasny"] .nobr { text-shadow: none; }
+:root[data-motyw="jasny"] .btn { border-radius: 10px; font-family: inherit; border-width: 2px; }
+:root[data-motyw="jasny"] .btn.primary { background: linear-gradient(180deg, #0a8d97, #076a73); border-color: #054f56; color: #fff; box-shadow: 0 4px 0 #054f56, 0 10px 22px rgba(5,79,86,.35); }
+:root[data-motyw="jasny"] .btn.ghost { background: rgba(255,243,214,.9); border-color: #8a5a26; color: #3b2410; box-shadow: 0 4px 0 #7a4d1f; }
+/* karty i foldery: piaskowe panele z drewnianą zakładką */
+:root[data-motyw="jasny"] .card, :root[data-motyw="jasny"] .panel {
+  border-radius: 16px; border: 2px solid #c79a55; animation: none;
+  background: radial-gradient(rgba(150,105,45,.10) 1px, transparent 1.4px) 0 0 / 9px 9px, linear-gradient(180deg, #fff8e4, #f6e5bd);
+  box-shadow: 0 6px 0 #b98a45, 0 16px 30px rgba(90,55,10,.28), inset 0 2px 0 rgba(255,255,255,.8);
+}
+:root[data-motyw="jasny"] .card[data-file]::before, :root[data-motyw="jasny"] .panel[data-file]::before {
+  content: attr(data-file); left: 14px; right: auto; top: 12px; padding: 3px 12px; border-radius: 6px; border: 1px solid #8a5a26;
+  background: repeating-linear-gradient(92deg, #d9a766 0 10px, #cf9a55 10px 11px); color: #3b2410; font-size: .74rem;
+}
+:root[data-motyw="jasny"] .card::after, :root[data-motyw="jasny"] .panel::after { background: linear-gradient(transparent, rgba(255,255,255,.35), transparent); }
+:root[data-motyw="jasny"] .card:hover { transform: translateY(-5px); box-shadow: 0 10px 0 #b98a45, 0 22px 40px rgba(90,55,10,.34), inset 0 2px 0 rgba(255,255,255,.8); }
+:root[data-motyw="jasny"] .panel p, :root[data-motyw="jasny"] .card h3 { color: #2a1f10; }
+:root[data-motyw="jasny"] .card p { color: #4a3a22; }
+:root[data-motyw="jasny"] .chips li { border-radius: 8px; border: 2px solid #b98a45; background: #fff3d2; color: #2a1f10; box-shadow: 0 3px 0 #b98a45; }
+:root[data-motyw="jasny"] .chips li::before { content: "🦀 "; }
+:root[data-motyw="jasny"] .chips li:hover { color: #077079; box-shadow: 0 5px 0 #b98a45; }
+:root[data-motyw="jasny"] .badge { color: #7a3d00; background: #ffe7b0; border-color: #b8791c; }
+:root[data-motyw="jasny"] .badge.ok { color: #1d5d24; background: #d9f0c9; border-color: #3a8a3f; }
+:root[data-motyw="jasny"] .timeline::before { background: linear-gradient(#0a8d97, #c7321f); box-shadow: none; }
+:root[data-motyw="jasny"] .timeline .dot { background: #fff3d2; box-shadow: none; border-color: #c7321f; }
+:root[data-motyw="jasny"] .timeline .now .dot { background: #2c7a31; border-color: #2c7a31; }
+:root[data-motyw="jasny"] section.alt, :root[data-motyw="jasny"] .foot { background: rgba(255,240,205,.35); border-color: rgba(150,105,45,.3); }
+:root[data-motyw="jasny"] #capt { background: #fff6dc; border: 2px solid #8a5a26; box-shadow: 0 4px 0 #7a4d1f, 0 12px 24px rgba(90,55,10,.3); color: #2a1f10; }
+:root[data-motyw="jasny"] #capt .who { color: #226a2a; }
+:root[data-motyw="jasny"] .term, :root[data-motyw="jasny"] .term .prompt { color: #3b2410; }
+:root[data-motyw="jasny"] .term .prompt { color: #c7321f; }
+:root[data-motyw="jasny"] .caret { background: #2c7a31; }

@@ -52,3 +52,10 @@ Praca z kursu AI Master Mentoring (2026), rozwijana z Claude.
 - Podmiana muzyki: wrzuć `assets/muzyka/utwor.mp3` (+ opcjonalnie `intro.mp3`) i uruchom `python narzedzia/muzyka-do-base64.py` (powstaje `assets/muzyka.js`; fetch nie działa z file://).
 - W tle toczy się bitwa dronów (eskadry, lasery, wybuchy) z HUD-em (radar, log) w lewym marginesie na szerokich ekranach; wszystko latające omija bloki tekstu.
 - Zabawa: dwie kule dyskotekowe (klik = konfetti), kawały Agenta (kliknij w postać), 5 kliknięć w logo = tryb disco, wpisz „kawa”.
+
+## Taniec, tryb jasny, lektor
+
+- Po złożeniu Agent tańczy (groove w rytm 120 BPM, zejście do parteru, obroty, windmill, headspin, freeze, wstaje i macha); klik w Agenta = jeszcze raz. Obok unosi się mały pomocnik 3D (`assets/pomocnik.js`, model z pakietu).
+- Tryb jasny to osobna skórka „tropikalna wyspa”: scena rysowana w kodzie (niebo, woda, piasek, skały z jaskinią, palmy), krabie rave zamiast dronów, drewniane menu, piaskowe panele, dźwięki fal, mew i stukot krabów (syntezowane). Przełączenie to fala ze środka ekranu (View Transitions).
+- Na starcie: deszcz znaków 3× gęstszy i kurtyna dymu, która się rozsuwa.
+- Lektor i kawały przez Web Audio (wzmocnienie + limiter, mocniejszy ducking muzyki). Pliki w `assets/glos/`, build: `python narzedzia/glos-do-base64.py`.
