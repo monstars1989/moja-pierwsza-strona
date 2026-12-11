@@ -14,9 +14,10 @@
   var ALIAS = { laser: ['spawanie', 2.3, 0.22], boom: ['puls', 0.5, 0.65], trafienie: ['zatrzask', 1.7, 0.45], swoosh: ['przelot', 1.0, 0.5], eksplozja: ['puls', 0.35, 0.8] };
   var GAP = { dron: 0, spawanie: 2500, zatrzask: 120, gasienice: 0, pajak: 0, puls: 1500, przelot: 1800, start: 4000, hotspot: 100, przejscie: 900, laser: 140, boom: 260, trafienie: 120, swoosh: 1200, eksplozja: 400 };
   var VOL = { dron: 0.5, spawanie: 0.45, zatrzask: 0.6, gasienice: 0.4, pajak: 0.4, puls: 0.6, przelot: 0.6, start: 0.7, hotspot: 0.55, przejscie: 0.55 };
-  var MAXLOOPS = 5, MUSIC_VOL = 0.34, DUCK = 0.16, VOICE_GAIN = 1.55, ducked = false, vbufs = {}, voiceSrc = null, voiceBus = null;
+  var CFGA = (window.PS_CFG && PS_CFG.audio) || { music: 0.34, duck: 0.16, voice: 1.55, fx: 1, ambient: 0.09 }; // mikser: wartości z config.js
+  var MAXLOOPS = 5, MUSIC_VOL = CFGA.music, DUCK = CFGA.duck, VOICE_GAIN = CFGA.voice, ducked = false, vbufs = {}, voiceSrc = null, voiceBus = null;
   var btn = document.getElementById('snd');
-  var small = innerWidth < 700 || (navigator.hardwareConcurrency || 8) <= 4;
+  var small = window.PS_CFG ? PS_CFG.small : innerWidth < 700;
   var orbs = [], mixM = null, i0 = 0, iDur = 0, scrollAng = 0;
   var beatCbs = [], bassAvg = 0.2, lastBeat = 0, curBass = 0, curMid = 0, curHigh = 0, synT = 0;
 
@@ -86,7 +87,7 @@
   function startAmb() {
     if (amb || !ac || !S.on) return;
     var src = ac.createBufferSource(); src.buffer = noiseBuf(3); src.loop = true; var lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 650;
-    var g = ac.createGain(); g.gain.value = 0.09; var lfo = ac.createOscillator(); lfo.frequency.value = 0.11; var lg = ac.createGain(); lg.gain.value = 0.07; lfo.connect(lg); lg.connect(g.gain);
+    var g = ac.createGain(); g.gain.value = CFGA.ambient; var lfo = ac.createOscillator(); lfo.frequency.value = 0.11; var lg = ac.createGain(); lg.gain.value = 0.07; lfo.connect(lg); lg.connect(g.gain);
     src.connect(lp); lp.connect(g); g.connect(fxGain); src.start(); lfo.start(); amb = { src: src, lfo: lfo, t: 0 };
     (function gullLoop() { amb && (amb.t = setTimeout(function () { gull(); if (amb) gullLoop(); }, 4500 + Math.random() * 4500)); })();
   }
@@ -209,7 +210,7 @@
         master = ac.createGain(); an = ac.createAnalyser(); an.fftSize = 512; an.smoothingTimeConstant = 0.6; fft = new Uint8Array(an.frequencyBinCount); wavBuf = new Uint8Array(an.fftSize);
         master.connect(an); an.connect(ac.destination);
         voiceBus = ac.createGain(); voiceBus.gain.value = VOICE_GAIN; var lim = ac.createDynamicsCompressor(); lim.threshold.value = -10; lim.knee.value = 4; lim.ratio.value = 14; lim.attack.value = 0.002; lim.release.value = 0.15; voiceBus.connect(lim); lim.connect(master);
-        musicGain = ac.createGain(); buildMusic3D(); fxGain = ac.createGain(); fxGain.gain.value = 1; fxGain.connect(master);
+        musicGain = ac.createGain(); buildMusic3D(); fxGain = ac.createGain(); fxGain.gain.value = CFGA.fx; fxGain.connect(master);
       }
       ac.resume();
     } catch (e) { ui(); return; }

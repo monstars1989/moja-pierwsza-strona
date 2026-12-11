@@ -34,7 +34,7 @@
   var lastJoke = -1, jokeT = 40 + Math.random() * 20, lastScrollT = 0;
   addEventListener('scroll', function () { lastScrollT = performance.now(); }, { passive: true });
   A.joke = function (idx) {
-    if (!soundOn) return false;
+    if (!soundOn || speaking) return false; // kawał nigdy nie przerywa narracji ani innego kawału
     var i = idx != null ? idx : (function () { var k; do { k = (Math.random() * JOKES.length) | 0; } while (k === lastJoke); return k; })();
     lastJoke = i; say(JOKES[i]); A.gesture(Math.random() < 0.5 ? 'taniec' : 'podskok'); return true;
   };
@@ -165,7 +165,7 @@
     // cząsteczki: losowe wierzchołki siatki jako cele
     holder.updateMatrixWorld(true); if (skinned.skeleton) skinned.skeleton.update();
     var pos = skinned.geometry.attributes.position, cnt = pos.count;
-    NP = S ? 1100 : 2800; pTarget = new Float32Array(NP * 3); pStart = new Float32Array(NP * 3); pPos = new Float32Array(NP * 3); pDelay = new Float32Array(NP);
+    NP = (window.PS_CFG && PS_CFG.agentParticles) || (S ? 1100 : 2800); pTarget = new Float32Array(NP * 3); pStart = new Float32Array(NP * 3); pPos = new Float32Array(NP * 3); pDelay = new Float32Array(NP);
     var v = new T.Vector3();
     for (var i = 0; i < NP; i++) {
       var vi = (Math.random() * cnt) | 0; v.fromBufferAttribute(pos, vi);

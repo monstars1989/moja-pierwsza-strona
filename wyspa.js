@@ -143,8 +143,8 @@
     g.userData = { legs: legs, claws: claws }; g.scale.setScalar(0.5); return g;
   }
   function buildCrabs() {
-    var n = small ? 6 : 14, i; for (i = 0; i < n; i++) { var g = makeCrab(); g.visible = false; scene.add(g); crabs.push({ g: g, x: cave.x, z: cave.z + 0.8, tx: 0, tz: 0, ph: rnd(), sp: 0.9 + rnd() * 0.6, hop: 0, vis: false, life: 0, sx: 0, sy: 0, rad: 30, st: 'wait', t: -rnd() * 6, nt: 0 }); }
-    var cn = small ? 3 : 6; for (i = 0; i < cn; i++) { var cg = makeCrab(); cg.visible = false; scene.add(cg); carriers.push({ g: cg, crate: crate(cg), used: false }); }
+    var n = (window.PS_CFG && PS_CFG.crabs) || (small ? 6 : 14), i; for (i = 0; i < n; i++) { var g = makeCrab(); g.visible = false; scene.add(g); crabs.push({ g: g, x: cave.x, z: cave.z + 0.8, tx: 0, tz: 0, ph: rnd(), sp: 0.9 + rnd() * 0.6, hop: 0, vis: false, life: 0, sx: 0, sy: 0, rad: 30, st: 'wait', t: -rnd() * 6, nt: 0 }); }
+    var cn = (window.PS_CFG && PS_CFG.carriers) || (small ? 3 : 6); for (i = 0; i < cn; i++) { var cg = makeCrab(); cg.visible = false; scene.add(cg); carriers.push({ g: cg, crate: crate(cg), used: false }); }
   }
   function crate(g) { var m = new T.Mesh(new T.BoxGeometry(0.5, 0.32, 0.4), new T.MeshStandardMaterial({ color: 0xd1a15f, roughness: 0.8 })); m.position.set(0, 0.95, 0.1); g.add(m); return m; }
   function project(x, y, z, out) { var v = new T.Vector3(x, y, z).project(cam); out.x = (v.x * 0.5 + 0.5) * W; out.y = (-v.y * 0.5 + 0.5) * H; return out; }
