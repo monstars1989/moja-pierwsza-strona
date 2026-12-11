@@ -44,3 +44,11 @@ Praca z kursu AI Master Mentoring (2026), rozwijana z Claude.
 
 - Tło całej strony to film mózgu (1080p na komputerze, plakat na telefonie i przy „ogranicz ruch”), przyciemniony warstwą gradientu; nad nim lekki dym (shader w WebGL, reaguje na przewijanie).
 - Strona składa się w trakcie przewijania: postęp każdego elementu zależy od pozycji na ekranie, a roboty-nosiciele wnoszą go na miejsce; przewijanie w górę cofa. Element jest gotowy, zanim dojedzie do ok. 60% wysokości ekranu.
+
+## Ekran startowy, muzyka i zabawa
+
+- Strona zaczyna się ekranem startowym: „WEJDŹ (z dźwiękiem)” albo „bez dźwięku” (wybór pamięta localStorage). Intro (6–8 s) ma wizualizację muzyki (AnalyserNode: słupki widma, pierścienie, fala, eksplozje na basie), potem kamera „wylatuje” z mózgu na stronę. Esc lub „Pomiń intro” kończy intro.
+- Muzyka jest przestrzenna: bas w środku, pozostałe pasma krążą wokół głowy jako źródła HRTF (także za plecami), do tego pogłos hali; przy przewijaniu orbity się obracają. Efekty bitwy też mają pozycję 3D. Narrator wyciszą muzykę (ducking).
+- Podmiana muzyki: wrzuć `assets/muzyka/utwor.mp3` (+ opcjonalnie `intro.mp3`) i uruchom `python narzedzia/muzyka-do-base64.py` (powstaje `assets/muzyka.js`; fetch nie działa z file://).
+- W tle toczy się bitwa dronów (eskadry, lasery, wybuchy) z HUD-em (radar, log) w lewym marginesie na szerokich ekranach; wszystko latające omija bloki tekstu.
+- Zabawa: dwie kule dyskotekowe (klik = konfetti), kawały Agenta (kliknij w postać), 5 kliknięć w logo = tryb disco, wpisz „kawa”.

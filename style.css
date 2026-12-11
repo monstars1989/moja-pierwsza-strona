@@ -38,7 +38,7 @@
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 76px; }
-html.intro { overflow: hidden; }
+html.intro, html.splash { overflow: hidden; }
 body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--tlo); color: var(--tekst); line-height: 1.65; font-size: 1.05rem; overflow-x: hidden; }
 a { color: inherit; }
 .mono { font-family: var(--mono); }
@@ -120,7 +120,7 @@ p { margin: 0 0 16px; }
 .hero-art { min-height: 440px; display: flex; align-items: center; justify-content: center; }
 .hero-art .agent-img { width: 100%; max-width: 360px; height: auto; display: block; margin-inline: auto; filter: drop-shadow(0 0 22px rgba(var(--fx1), .45)); }
 .agent-on .hero-art .agent-img { visibility: hidden; }
-.snd { height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--akcent); background: var(--karta); color: var(--akcent); display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font: 700 .85rem var(--mono); flex: none; box-shadow: 0 0 12px rgba(var(--fx1), .35); transition: box-shadow .2s, transform .2s; white-space: nowrap; }
+.snd { position: relative; height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--akcent); background: var(--karta); color: var(--akcent); display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font: 700 .85rem var(--mono); flex: none; box-shadow: 0 0 12px rgba(var(--fx1), .35); transition: box-shadow .2s, transform .2s; white-space: nowrap; }
 .snd:hover { box-shadow: 0 0 24px rgba(var(--fx1), .8); transform: translateY(-1px); }
 .snd[aria-pressed="true"] { border-color: var(--zielony); color: var(--zielony); box-shadow: 0 0 14px rgba(var(--fx3), .5); }
 .links + .snd { margin-left: 8px; }
@@ -199,19 +199,34 @@ p { margin: 0 0 16px; }
 @keyframes dock { 0% { filter: brightness(1.8); box-shadow: 0 0 0 0 rgba(var(--fx1), .9), 0 0 30px 4px rgba(var(--fx1), .6); } 100% { box-shadow: 0 0 0 16px rgba(var(--fx1), 0); } }
 
 /* tło całej strony: film mózgu (plakat zamiast filmu na telefonie i przy ograniczonym ruchu) */
-#bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: #02040a url(assets/wideo/mozg-poster-800.webp) 62% 50% / cover no-repeat; }
+#bg { will-change: transform; transform-origin: 62% 46%; position: fixed; inset: -3%; z-index: 0; pointer-events: none; background: #02040a url(assets/wideo/mozg-poster-800.webp) 62% 50% / cover no-repeat; }
 #bg video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 62% 50%; opacity: 0; transition: opacity 1.2s; }
 #bg.vid video { opacity: 1; }
 #bg::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 70% 45%, rgba(2,4,10,.38), rgba(2,4,10,.62) 70%), linear-gradient(rgba(2,4,10,.55), rgba(2,4,10,.7)); }
 :root[data-motyw="jasny"] #bg::after { background: linear-gradient(rgba(238,242,250,.84), rgba(238,242,250,.9)); }
 #smoke { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
 
+/* ekran startowy (splash) */
+#splash { display: none; }
+html.splash #splash { position: fixed; inset: 0; z-index: 300; background: #02040a; display: flex; align-items: center; justify-content: center; transition: opacity .6s ease; }
+#splash.out { opacity: 0; pointer-events: none; }
+#splashfx { position: absolute; inset: 0; width: 100%; height: 100%; }
+.splash-box { position: relative; text-align: center; padding: 20px; }
+.splash-title { font-size: clamp(4rem, 16vw, 9rem); margin: 0; color: #19f0ff; text-shadow: 0 0 30px rgba(25,240,255,.8), 0 0 80px rgba(25,240,255,.4); letter-spacing: -.04em; }
+.splash-title span { animation: blink 1s steps(2) infinite; }
+.splash-sub { color: #7fb7c8; margin: 0 0 28px; font-size: .9rem; }
+.enter { display: block; margin: 0 auto 14px; padding: 16px 34px; font-size: 1.05rem; font-weight: 700; color: #02121a; background: #19f0ff; border: 0; border-radius: 10px; cursor: pointer; box-shadow: 0 0 30px rgba(25,240,255,.7); animation: pulsebtn 1.6s ease-in-out infinite; min-height: 48px; }
+.enter:hover { box-shadow: 0 0 60px rgba(25,240,255,1); }
+@keyframes pulsebtn { 50% { box-shadow: 0 0 55px rgba(25,240,255,.95); } }
+.enter-mute { background: none; border: 1px solid rgba(127,183,200,.5); color: #7fb7c8; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-size: .85rem; min-height: 44px; }
+.enter-mute:hover { color: #fff; border-color: #fff; }
+.splash-hint { color: #4f7a88; font-size: .75rem; margin: 22px 0 0; }
 /* intro */
 #intro { display: none; }
-.js #intro { position: fixed; inset: 0; z-index: 200; background: #02040a; display: flex; align-items: center; justify-content: center; transition: opacity .8s ease; animation: introfail 0s 12s forwards; }
+.js #intro { position: fixed; inset: 0; z-index: 200; background: #02040a; display: flex; align-items: center; justify-content: center; transition: opacity .8s ease; }
+.js #intro.wait { visibility: hidden; }
 html:not(.intro) #intro { display: none !important; }
 #intro.out { opacity: 0; pointer-events: none; }
-@keyframes introfail { to { opacity: 0; visibility: hidden; pointer-events: none; } }
 #introfx { position: absolute; inset: 0; width: 100%; height: 100%; }
 .intro-box { position: relative; text-align: left; width: min(440px, 86vw); padding: 22px 24px; border: 1px solid rgba(57,255,136,.6); border-radius: 12px; background: rgba(2,8,6,.72); box-shadow: 0 0 40px rgba(57,255,136,.3); color: #39ff88; font-size: .95rem; }
 .intro-box p { margin: 0 0 14px; min-height: 5.2em; white-space: pre-line; }
@@ -232,7 +247,17 @@ html:not(.intro) #intro { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
-  #intro, #rb, #gl, #smoke { display: none !important; }
+  #intro, #rb, #gl, #smoke, #splash { display: none !important; }
   #capt { transition: none; }
   body::before, body::after { display: none !important; }
 }
+
+/* efekty składania sekcji */
+.glitchy { animation: glt .45s steps(2, end); }
+@keyframes glt { 0% { transform: translate(-3px, 1px); text-shadow: 3px 0 #ff2bd6, -3px 0 #19f0ff; } 33% { transform: translate(3px, -1px); text-shadow: -3px 0 #ff2bd6, 3px 0 #19f0ff; clip-path: inset(30% 0 40% 0); } 66% { transform: translate(-2px, 0); clip-path: inset(0); } 100% { transform: none; text-shadow: none; } }
+
+.snd-hint { position: absolute; left: 0; right: 0; top: calc(100% + 1px); text-align: center; font-size: .56rem; font-weight: 400; color: var(--szary); white-space: nowrap; pointer-events: none; }
+
+/* tryb disco (easter egg) */
+.disco-on .card, .disco-on .panel, .disco-on h2, .disco-on .chips li, .disco-on .logo { animation: discoDance .55s ease-in-out infinite alternate !important; }
+@keyframes discoDance { to { transform: translateY(-7px) rotate(.5deg); filter: hue-rotate(70deg) saturate(1.6) brightness(1.15); } }

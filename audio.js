@@ -1,58 +1,123 @@
 /* Dźwięk przestrzenny 3D (Web Audio API: PannerNode z HRTF). Najlepiej w słuchawkach.
    Uwaga: prawdziwego Dolby Atmos przeglądarka nie obsługuje – to dźwięk binauralny HRTF.
-   Dźwięki są osadzone w assets/dzwieki.js (base64, mp3), bo fetch nie działa z file://. Plik ładuje się dopiero po kliknięciu „Włącz dźwięk”.
-   API: Snd.enable() / Snd.disable() / Snd.toggle() / Snd.play(nazwa, x, y, głośność) / Snd.loop(nazwa, () => ({x, y}), głośność) / Snd.tick() */
+   Dźwięki są osadzone w assets/dzwieki.js (base64, mp3), bo fetch nie działa z file://. Ładują się dopiero po kliknięciu „Włącz dźwięk”.
+   MUZYKA: domyślnie podkład 00-podklad. Nowy utwór: wrzuć assets/muzyka/utwor.mp3 (+ intro.mp3) i uruchom
+   `python narzedzia/muzyka-do-base64.py` – powstanie assets/muzyka.js, który ten moduł wczyta automatycznie.
+   Analizator (AnalyserNode) liczy bas/środek/wysokie i uderzenia – z tego korzysta wizualizacja. Ducking: Snd.duck(true) ścisza muzykę na czas mowy narratora.
+   API: enable/disable/toggle, play(nazwa, x, y, głośność), sweep(nazwa, x1,y1, x2,y2, czas), loop(...), tick(), bass(), energy(), onBeat(fn), duck(bool), spectrum(), wave() */
 (function () {
   'use strict';
-  var S = window.Snd = { on: false, ready: false };
-  var ac = null, master = null, bedGain = null, bedSrc = null, bufs = {}, loadP = null, loops = [], lastT = {};
+  var S = window.Snd = { on: false, ready: false, introMusic: false };
+  var ac = null, master = null, musicGain = null, fxGain = null, an = null, bedSrc = null, bufs = {}, loadP = null, loops = [], lastT = {}, fft = null, wavBuf = null;
   var KEY = { dron: '01', spawanie: '02', zatrzask: '03', gasienice: '04', pajak: '05', puls: '06', przelot: '07', start: '08', hotspot: '09', przejscie: '10' };
-  var GAP = { dron: 0, spawanie: 2500, zatrzask: 120, gasienice: 0, pajak: 0, puls: 1500, przelot: 2000, start: 4000, hotspot: 100, przejscie: 900 };
+  // nazwy pochodne: [dźwięk bazowy, tempo odtwarzania, głośność]
+  var ALIAS = { laser: ['spawanie', 2.3, 0.22], boom: ['puls', 0.5, 0.65], trafienie: ['zatrzask', 1.7, 0.45], swoosh: ['przelot', 1.0, 0.5], eksplozja: ['puls', 0.35, 0.8] };
+  var GAP = { dron: 0, spawanie: 2500, zatrzask: 120, gasienice: 0, pajak: 0, puls: 1500, przelot: 1800, start: 4000, hotspot: 100, przejscie: 900, laser: 140, boom: 260, trafienie: 120, swoosh: 1200, eksplozja: 400 };
   var VOL = { dron: 0.5, spawanie: 0.45, zatrzask: 0.6, gasienice: 0.4, pajak: 0.4, puls: 0.6, przelot: 0.6, start: 0.7, hotspot: 0.55, przejscie: 0.55 };
-  var MAXLOOPS = 5;
+  var MAXLOOPS = 5, MUSIC_VOL = 0.34, ducked = false;
   var btn = document.getElementById('snd');
+  var small = innerWidth < 700 || (navigator.hardwareConcurrency || 8) <= 4;
+  var orbs = [], mixM = null, i0 = 0, iDur = 0, scrollAng = 0;
+  var beatCbs = [], bassAvg = 0.2, lastBeat = 0, curBass = 0, curMid = 0, curHigh = 0, synT = 0;
 
   function b64ToBuf(s) { var bin = atob(s), u = new Uint8Array(bin.length), i; for (i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
-  function loadData() {
-    return new Promise(function (ok, no) {
-      if (window.__DZWIEKI) return ok();
-      var s = document.createElement('script'); s.src = 'assets/dzwieki.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s);
-    });
+  function loadScript(src, optional) {
+    return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = optional ? ok : no; document.head.appendChild(s); });
   }
-  function decode(k) {
-    return new Promise(function (ok, no) { var r = ac.decodeAudioData(b64ToBuf(window.__DZWIEKI[k]), ok, no); if (r && r.catch) r.catch(no); })
-      .then(function (b) { bufs[k] = b; });
+  function decodeB64(b64) {
+    return new Promise(function (ok, no) { var r = ac.decodeAudioData(b64ToBuf(b64), ok, no); if (r && r.catch) r.catch(no); });
   }
   function mkPanner() {
     var p = ac.createPanner();
     p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 1.5; p.maxDistance = 60; p.rolloffFactor = 1.1;
     return p;
   }
-  function setPos(p, x, y, z) {
+  function pos3(x, y, z) {
     var W = innerWidth || 1, H = innerHeight || 1;
-    var X = ((x == null ? W / 2 : x) / W - 0.5) * 12, Y = -((y == null ? H / 2 : y) / H - 0.5) * 6, Z = -(z == null ? 2 : z);
-    if (p.positionX) { p.positionX.value = X; p.positionY.value = Y; p.positionZ.value = Z; } else p.setPosition(X, Y, Z);
+    return [((x == null ? W / 2 : x) / W - 0.5) * 12, -((y == null ? H / 2 : y) / H - 0.5) * 6, -(z == null ? 2 : z)];
   }
-  function startBed() {
-    if (!S.on || bedSrc || !bufs['00']) return;
-    bedSrc = ac.createBufferSource(); bedSrc.buffer = bufs['00']; bedSrc.loop = true; bedSrc.connect(bedGain);
-    bedGain.gain.setValueAtTime(0, ac.currentTime); bedGain.gain.linearRampToValueAtTime(0.2, ac.currentTime + 2.5);
-    bedSrc.start(0);
+  function setPos(p, x, y, z) {
+    var q = pos3(x, y, z);
+    if (p.positionX) { p.positionX.value = q[0]; p.positionY.value = q[1]; p.positionZ.value = q[2]; } else p.setPosition(q[0], q[1], q[2]);
+  }
+  // utwór zapętlony z crossfade (planowanie na zegarze AudioContext, więc zgrane także po wyciszeniu/wznowieniu)
+  var xfNext = 0, xfBuf = null, xfTimer = 0, XF = 2.5;
+  function xfSchedule() {
+    var dur = xfBuf.duration, when = Math.max(xfNext, ac.currentTime + 0.05), src = ac.createBufferSource(), g = ac.createGain();
+    src.buffer = xfBuf; src.connect(g); g.connect(musicGain);
+    g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(1, when + XF); g.gain.setValueAtTime(1, when + dur - XF); g.gain.linearRampToValueAtTime(0, when + dur);
+    src.start(when); src.stop(when + dur + 0.1); xfNext = when + dur - XF;
+  }
+  function startMusic() {
+    if (!S.on || bedSrc) return;
+    var b = bufs.utwor || bufs['00']; if (!b) return;
+    musicGain.gain.cancelScheduledValues(ac.currentTime); musicGain.gain.setValueAtTime(0, ac.currentTime); musicGain.gain.linearRampToValueAtTime(ducked ? MUSIC_VOL * 0.3 : MUSIC_VOL, ac.currentTime + 2);
+    if (bufs.utwor && b.duration > 10) {
+      xfBuf = b; xfNext = ac.currentTime + 0.05; bedSrc = { xf: true }; xfSchedule(); xfSchedule();
+      xfTimer = setInterval(function () { if (ac && xfNext - ac.currentTime < 6) xfSchedule(); }, 1000);
+      return;
+    }
+    bedSrc = ac.createBufferSource(); bedSrc.buffer = b; bedSrc.loop = true; bedSrc.connect(musicGain); bedSrc.start(0);
   }
 
-  S.play = function (name, x, y, vol) {
-    var k = KEY[name]; if (!S.on || !ac || !bufs[k]) return;
+  // pogłos dużej sali: impuls generowany w kodzie (szum z wykładniczym zanikiem, stereo)
+  function makeIR(sec) {
+    var n = Math.floor(ac.sampleRate * sec), buf = ac.createBuffer(2, n, ac.sampleRate), ch, i;
+    for (ch = 0; ch < 2; ch++) { var d = buf.getChannelData(ch); for (i = 0; i < n; i++) { var k = i / n; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - k, 2.6) * (i < ac.sampleRate * 0.03 ? i / (ac.sampleRate * 0.03) : 1); } }
+    return buf;
+  }
+  // muzyka jako przestrzeń: bas stały w środku, pozostałe pasma jako źródła HRTF krążące wokół głowy (także za plecami), do tego pogłos hali
+  function buildMusic3D() {
+    mixM = ac.createGain(); mixM.connect(master);
+    var conv = ac.createConvolver(); conv.buffer = makeIR(small ? 1.3 : 2.6); var wet = ac.createGain(); wet.gain.value = small ? 0.18 : 0.26;
+    mixM.connect(conv); conv.connect(wet); wet.connect(master);
+    var lowF = ac.createBiquadFilter(); lowF.type = 'lowpass'; lowF.frequency.value = 180; lowF.Q.value = 0.7; musicGain.connect(lowF); lowF.connect(mixM);
+    var edges = small ? [180, 2500, 22000] : [180, 900, 2500, 6000, 22000], i;
+    for (i = 0; i < edges.length - 1; i++) {
+      var hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = edges[i]; hp.Q.value = 0.7; musicGain.connect(hp);
+      var node = hp; if (edges[i + 1] < 20000) { var lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = edges[i + 1]; lp.Q.value = 0.7; hp.connect(lp); node = lp; }
+      var pan = mkPanner(); pan.refDistance = 1; pan.rolloffFactor = 0.6; node.connect(pan); pan.connect(mixM);
+      orbs.push({ pan: pan, w: (0.14 + i * 0.1) * (i % 2 ? -1 : 1), r: 2.2 + i * 0.45, ph: i * 1.9, ye: 0.5 + i * 0.35, yw: 0.18 + i * 0.07 });
+    }
+  }
+  S.intro3D = function (ms) { i0 = performance.now(); iDur = ms; };
+  S.setScroll = function (y) { scrollAng = y * 0.0016; };
+  function orbit(now) {
+    var t = now * 0.001, e = iDur ? Math.min(1, (now - i0) / iDur) : 1, boost = iDur && e < 1 ? 1 + 5 * (1 - e) * (1 - e) : 1, sweep = iDur && e < 1 ? (-2.6 + 5.2 * e) * (1 - e * 0.5) : 0;
+    for (var i = 0; i < orbs.length; i++) {
+      var o = orbs[i], ang = o.ph + (t * o.w + scrollAng) * boost + (boost > 1 ? (1 - e) * 5 * (i % 2 ? -1 : 1) : 0), q = [Math.cos(ang) * o.r, Math.sin(t * o.yw + o.ph) * o.ye + sweep, Math.sin(ang) * o.r];
+      if (o.pan.positionX) { o.pan.positionX.value = q[0]; o.pan.positionY.value = q[1]; o.pan.positionZ.value = q[2]; } else o.pan.setPosition(q[0], q[1], q[2]);
+    }
+  }
+  S.play = function (name, x, y, vol, rate) {
+    var al = ALIAS[name], base = name, rt = rate || 1, v = vol;
+    if (al) { base = al[0]; rt = rate || al[1]; if (v == null) v = al[2]; }
+    var k = KEY[base]; if (!S.on || !ac || !bufs[k]) return;
     var now = performance.now(); if (lastT[name] && now - lastT[name] < (GAP[name] || 0)) return; lastT[name] = now;
     var src = ac.createBufferSource(), g = ac.createGain(), p = mkPanner();
-    src.buffer = bufs[k]; g.gain.value = (vol == null ? VOL[name] : vol); setPos(p, x, y, 2 + Math.random() * 2);
-    src.connect(g); g.connect(p); p.connect(master); src.start(0);
+    src.buffer = bufs[k]; src.playbackRate.value = rt * (0.94 + Math.random() * 0.12); g.gain.value = (v == null ? VOL[base] : v); setPos(p, x, y, 2 + Math.random() * 2);
+    src.connect(g); g.connect(p); p.connect(fxGain); src.start(0);
+    src.onended = function () { try { src.disconnect(); g.disconnect(); p.disconnect(); } catch (e) {} };
+  };
+  // przelot: źródło przesuwa się po przestrzeni od (x1,y1) do (x2,y2), np. z lewej na prawą (słychać w słuchawkach)
+  S.sweep = function (name, x1, y1, x2, y2, dur, vol) {
+    var al = ALIAS[name], base = al ? al[0] : name, k = KEY[base]; if (!S.on || !ac || !bufs[k]) return;
+    var now = performance.now(); if (lastT[name] && now - lastT[name] < (GAP[name] || 0)) return; lastT[name] = now;
+    var src = ac.createBufferSource(), g = ac.createGain(), p = mkPanner(), a = pos3(x1, y1, 2.5), b = pos3(x2, y2, 2.5), t0 = ac.currentTime;
+    src.buffer = bufs[k]; src.playbackRate.value = al ? al[1] : 1; g.gain.value = vol == null ? (al ? al[2] : VOL[base]) : vol;
+    if (p.positionX) {
+      p.positionX.setValueAtTime(a[0], t0); p.positionX.linearRampToValueAtTime(b[0], t0 + dur);
+      p.positionY.setValueAtTime(a[1], t0); p.positionY.linearRampToValueAtTime(b[1], t0 + dur);
+      p.positionZ.setValueAtTime(a[2], t0); p.positionZ.linearRampToValueAtTime(b[2], t0 + dur);
+    } else p.setPosition(a[0], a[1], a[2]);
+    src.connect(g); g.connect(p); p.connect(fxGain); src.start(0); src.stop(t0 + Math.max(dur, 0.5) + 0.3);
     src.onended = function () { try { src.disconnect(); g.disconnect(); p.disconnect(); } catch (e) {} };
   };
   S.loop = function (name, getPos, vol) {
     var k = KEY[name]; if (!S.on || !ac || !bufs[k] || loops.length >= MAXLOOPS) return null;
     var src = ac.createBufferSource(), g = ac.createGain(), p = mkPanner(), L;
     src.buffer = bufs[k]; src.loop = true; g.gain.setValueAtTime(0, ac.currentTime); g.gain.linearRampToValueAtTime(vol == null ? VOL[name] : vol, ac.currentTime + 0.4);
-    src.connect(g); g.connect(p); p.connect(master); src.start(0, Math.random() * Math.max(0.1, src.buffer.duration - 0.1));
+    src.connect(g); g.connect(p); p.connect(fxGain); src.start(0, Math.random() * Math.max(0.1, src.buffer.duration - 0.1));
     L = { src: src, g: g, p: p, pos: getPos, stop: function () {
       var i = loops.indexOf(L); if (i < 0) return; loops.splice(i, 1);
       try { g.gain.cancelScheduledValues(ac.currentTime); g.gain.setTargetAtTime(0, ac.currentTime, 0.12); src.stop(ac.currentTime + 0.6); } catch (e) {}
@@ -60,8 +125,40 @@
     } };
     loops.push(L); S.tick(); return L;
   };
-  S.tick = function () {
-    for (var i = loops.length - 1; i >= 0; i--) { var q = loops[i].pos(); if (!q) { loops[i].stop(); continue; } setPos(loops[i].p, q.x, q.y, 2.5); }
+  S.duck = function (on) {
+    ducked = !!on; if (!ac || !musicGain) return;
+    var t = ac.currentTime; musicGain.gain.cancelScheduledValues(t); musicGain.gain.setValueAtTime(musicGain.gain.value, t);
+    musicGain.gain.linearRampToValueAtTime(ducked ? MUSIC_VOL * 0.3 : MUSIC_VOL, t + (ducked ? 0.25 : 0.9));
+  };
+  // jeśli jest assets/muzyka/intro.mp3 (po zbudowaniu muzyka.js): zagraj go raz przy intro, potem pętla utworu
+  S.playIntro = function () {
+    if (!S.on || !bufs.intro || bedSrc) return false;
+    var src = ac.createBufferSource(); src.buffer = bufs.intro; src.connect(musicGain); bedSrc = src;
+    musicGain.gain.cancelScheduledValues(ac.currentTime); musicGain.gain.setValueAtTime(MUSIC_VOL, ac.currentTime);
+    src.onended = function () { if (bedSrc === src) { bedSrc = null; startMusic(); } }; src.start(0); return true;
+  };
+  S.onBeat = function (fn) { beatCbs.push(fn); };
+  S.bass = function () { return curBass; };
+  S.energy = function () { return (curBass + curMid + curHigh) / 3; };
+  S.mid = function () { return curMid; };
+  S.high = function () { return curHigh; };
+  S.spectrum = function () { return fft; };
+  S.wave = function () { if (an && S.on) { an.getByteTimeDomainData(wavBuf); return wavBuf; } return null; };
+  S.tick = function (dt) {
+    var i;
+    for (i = loops.length - 1; i >= 0; i--) { var q = loops[i].pos(); if (!q) { loops[i].stop(); continue; } setPos(loops[i].p, q.x, q.y, 2.5); }
+    var bass, mid, high, now = performance.now(); if (S.on && orbs.length) orbit(now);
+    if (an && S.on) {
+      an.getByteFrequencyData(fft);
+      var sb = 0, sm = 0, sh = 0; for (i = 1; i < 8; i++) sb += fft[i]; for (i = 8; i < 40; i++) sm += fft[i]; for (i = 40; i < 120; i++) sh += fft[i];
+      bass = sb / 7 / 255; mid = sm / 32 / 255; high = sh / 80 / 255;
+    } else { // bez dźwięku: sztuczny puls (żeby wizualizacja też żyła)
+      synT += (dt || 16) * 0.001; var ph = (synT * 2.0) % 1;
+      bass = Math.pow(Math.max(0, 1 - ph * 3), 2) * 0.8 + 0.1; mid = 0.25 + 0.15 * Math.sin(synT * 3.1); high = 0.2 + 0.1 * Math.sin(synT * 7);
+    }
+    curBass += (bass - curBass) * 0.6; curMid += (mid - curMid) * 0.4; curHigh += (high - curHigh) * 0.4;
+    bassAvg += (curBass - bassAvg) * 0.03;
+    if (curBass > 0.42 && curBass > bassAvg * 1.3 && now - lastBeat > 260) { lastBeat = now; for (i = 0; i < beatCbs.length; i++) beatCbs[i](curBass); }
   };
   function ui() {
     if (!btn) return;
@@ -74,16 +171,23 @@
     if (S.on) return;
     try {
       ac = ac || new (window.AudioContext || window.webkitAudioContext)();
-      if (!master) { master = ac.createGain(); master.connect(ac.destination); bedGain = ac.createGain(); bedGain.connect(master); }
+      if (!master) {
+        master = ac.createGain(); an = ac.createAnalyser(); an.fftSize = 512; an.smoothingTimeConstant = 0.6; fft = new Uint8Array(an.frequencyBinCount); wavBuf = new Uint8Array(an.fftSize);
+        master.connect(an); an.connect(ac.destination);
+        musicGain = ac.createGain(); buildMusic3D(); fxGain = ac.createGain(); fxGain.gain.value = 1; fxGain.connect(master);
+      }
       ac.resume();
     } catch (e) { ui(); return; }
     S.on = true; ui();
     document.dispatchEvent(new CustomEvent('snd:change', { detail: true }));
-    if (S.ready) { startBed(); S.play('start'); return; }
+    if (S.ready) { if (!S.playIntro()) startMusic(); S.play('start'); return; }
     if (!loadP) {
-      loadP = loadData().then(function () {
-        var ks = Object.keys(window.__DZWIEKI); return Promise.all(ks.map(function (k) { return decode(k).catch(function () {}); }));
-      }).then(function () { S.ready = true; startBed(); S.play('start'); document.dispatchEvent(new CustomEvent('snd:ready')); })
+      loadP = loadScript('assets/dzwieki.js', false).then(function () {
+        var ks = Object.keys(window.__DZWIEKI); return Promise.all(ks.map(function (k) { return decodeB64(window.__DZWIEKI[k]).then(function (b) { bufs[k] = b; }).catch(function () {}); }));
+      }).then(function () { return loadScript('assets/muzyka.js', true); }).then(function () { // opcjonalny nowy utwór
+        var m = window.__MUZYKA; if (!m) return;
+        return Promise.all([m.utwor ? decodeB64(m.utwor).then(function (b) { bufs.utwor = b; }) : 0, m.intro ? decodeB64(m.intro).then(function (b) { bufs.intro = b; S.introMusic = true; }) : 0]).catch(function () {});
+      }).then(function () { S.ready = true; if (!S.playIntro()) startMusic(); S.play('start'); document.dispatchEvent(new CustomEvent('snd:ready')); })
         .catch(function () { if (window.console) console.warn('Nie udało się wczytać dźwięków'); });
     }
   };

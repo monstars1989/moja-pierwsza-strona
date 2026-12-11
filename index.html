@@ -16,7 +16,11 @@
     var t = null;
     try { t = localStorage.getItem('motyw'); } catch (e) {}
     r.dataset.motyw = (t === 'jasny') ? 'jasny' : 'ciemny';
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) r.classList.add('intro');
+    var st = null; try { st = localStorage.getItem('start'); } catch (e) {}
+    r.dataset.start = st || '';
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { r.classList.add('intro'); if (st !== 'cisza') r.classList.add('splash'); }
+    // zabezpieczenie: gdyby skrypty nie ruszyły, nic nie blokuje strony
+    setTimeout(function () { if (!window.__ok) r.classList.remove('intro', 'splash'); }, 7000);
   })();
 </script>
 <link rel="stylesheet" href="style.css">
@@ -32,7 +36,18 @@
 
 <div id="capt" role="status" aria-live="polite"><span class="who mono">Asystent:</span> <span class="txt"></span></div>
 
-<div id="intro" aria-label="Intro">
+<div id="splash" role="dialog" aria-label="Ekran startowy">
+  <canvas id="splashfx" aria-hidden="true"></canvas>
+  <div class="splash-box">
+    <h1 class="splash-title mono">&gt;P<span>_</span></h1>
+    <p class="splash-sub mono">portfolio · budowlanka · wykończenia · AI</p>
+    <button id="enter" type="button" class="enter mono">WEJDŹ (z dźwiękiem)</button>
+    <button id="enter-mute" type="button" class="enter-mute mono">bez dźwięku</button>
+    <p class="splash-hint mono" id="splash-hint">najlepiej w słuchawkach · dźwięk przestrzenny 3D</p>
+  </div>
+</div>
+
+<div id="intro" class="wait" aria-label="Intro">
   <canvas id="introfx" aria-hidden="true"></canvas>
   <div class="intro-box" aria-hidden="true">
     <p class="mono" id="introtxt"></p>
@@ -52,7 +67,7 @@
       <li><a href="#projekty">Projekty</a></li>
       <li><a href="#kontakt">Kontakt</a></li>
     </ul>
-    <button class="snd" id="snd" type="button" aria-pressed="false" title="Włącz dźwięk (najlepiej w słuchawkach)"><span class="ic" aria-hidden="true">🔇</span><span class="lbl">Włącz dźwięk</span></button>
+    <button class="snd" id="snd" type="button" aria-pressed="false" title="Włącz dźwięk (najlepiej w słuchawkach)"><span class="ic" aria-hidden="true">🔇</span><span class="lbl">Włącz dźwięk</span><small class="snd-hint mono">najlepiej w słuchawkach</small></button>
     <button class="theme" id="theme" type="button" aria-label="Przełącz motyw jasny/ciemny" aria-pressed="true">
       <svg class="i-moon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
       <svg class="i-sun" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></g></svg>
