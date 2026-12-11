@@ -18,7 +18,7 @@
   var MAXLOOPS = 5, MUSIC_VOL = CFGA.music, DUCK = CFGA.duck, VOICE_GAIN = CFGA.voice, ducked = false, vbufs = {}, voiceSrc = null, voiceBus = null;
   var btn = document.getElementById('snd');
   var small = window.PS_CFG ? PS_CFG.small : innerWidth < 700;
-  var orbs = [], mixM = null, i0 = 0, iDur = 0, scrollAng = 0;
+  var moodLP = null, wetG = null, orbs = [], mixM = null, i0 = 0, iDur = 0, scrollAng = 0;
   var beatCbs = [], bassAvg = 0.2, lastBeat = 0, curBass = 0, curMid = 0, curHigh = 0, synT = 0;
 
   function b64ToBuf(s) { var bin = atob(s), u = new Uint8Array(bin.length), i; for (i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
@@ -70,12 +70,13 @@
   // muzyka jako przestrzeń: bas stały w środku, pozostałe pasma jako źródła HRTF krążące wokół głowy (także za plecami), do tego pogłos hali
   function buildMusic3D() {
     mixM = ac.createGain(); mixM.connect(master);
-    var conv = ac.createConvolver(); conv.buffer = makeIR(small ? 1.3 : 2.6); var wet = ac.createGain(); wet.gain.value = small ? 0.18 : 0.26;
+    var conv = ac.createConvolver(); conv.buffer = makeIR(small ? 1.3 : 2.6); var wet = wetG = ac.createGain(); wet.gain.value = small ? 0.18 : 0.26;
+    moodLP = ac.createBiquadFilter(); moodLP.type = 'lowpass'; moodLP.frequency.value = 22000; moodLP.Q.value = 0.5; musicGain.connect(moodLP); // filtr nastroju (jasny: wieczorne, stłumione brzmienie)
     mixM.connect(conv); conv.connect(wet); wet.connect(master);
-    var lowF = ac.createBiquadFilter(); lowF.type = 'lowpass'; lowF.frequency.value = 180; lowF.Q.value = 0.7; musicGain.connect(lowF); lowF.connect(mixM);
+    var lowF = ac.createBiquadFilter(); lowF.type = 'lowpass'; lowF.frequency.value = 180; lowF.Q.value = 0.7; moodLP.connect(lowF); lowF.connect(mixM);
     var edges = small ? [180, 2500, 22000] : [180, 900, 2500, 6000, 22000], i;
     for (i = 0; i < edges.length - 1; i++) {
-      var hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = edges[i]; hp.Q.value = 0.7; musicGain.connect(hp);
+      var hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = edges[i]; hp.Q.value = 0.7; moodLP.connect(hp);
       var node = hp; if (edges[i + 1] < 20000) { var lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = edges[i + 1]; lp.Q.value = 0.7; hp.connect(lp); node = lp; }
       var pan = mkPanner(); pan.refDistance = 1; pan.rolloffFactor = 0.6; node.connect(pan); pan.connect(mixM);
       orbs.push({ pan: pan, w: (0.14 + i * 0.1) * (i % 2 ? -1 : 1), r: 2.2 + i * 0.45, ph: i * 1.9, ye: 0.5 + i * 0.35, yw: 0.18 + i * 0.07 });
@@ -89,7 +90,7 @@
     var src = ac.createBufferSource(); src.buffer = noiseBuf(3); src.loop = true; var lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 650;
     var g = ac.createGain(); g.gain.value = CFGA.ambient; var lfo = ac.createOscillator(); lfo.frequency.value = 0.11; var lg = ac.createGain(); lg.gain.value = 0.07; lfo.connect(lg); lg.connect(g.gain);
     src.connect(lp); lp.connect(g); g.connect(fxGain); src.start(); lfo.start(); amb = { src: src, lfo: lfo, t: 0 };
-    (function gullLoop() { amb && (amb.t = setTimeout(function () { gull(); if (amb) gullLoop(); }, 4500 + Math.random() * 4500)); })();
+    (function gullLoop() { amb && (amb.t = setTimeout(function () { gull(); if (amb) gullLoop(); }, 9000 + Math.random() * 9000)); })();
   }
   function stopAmb() { if (!amb) return; try { amb.src.stop(); amb.lfo.stop(); } catch (e) {} clearTimeout(amb.t); amb = null; }
   function gull() {
@@ -100,14 +101,7 @@
     p.positionX && (p.positionX.value = (Math.random() - 0.5) * 12, p.positionY.value = 2 + Math.random() * 2, p.positionZ.value = -4);
     o.connect(g); g.connect(p); p.connect(fxGain); o.start(t); o.stop(t + 0.6);
   }
-  var clatBuf = null;
-  S.clatter = function (x, y) {
-    if (!S.on || !ac || !mood) return; var now = performance.now(); if (lastT.clat && now - lastT.clat < 90) return; lastT.clat = now;
-    if (!clatBuf) { var n = Math.floor(ac.sampleRate * 0.03); clatBuf = ac.createBuffer(1, n, ac.sampleRate); var d = clatBuf.getChannelData(0); for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2); }
-    var s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), p = mkPanner(); s.buffer = clatBuf; f.type = 'bandpass'; f.frequency.value = 2600 + Math.random() * 1800; f.Q.value = 3; g.gain.value = 0.5; setPos(p, x, y, 2);
-    s.connect(f); f.connect(g); g.connect(p); p.connect(fxGain); s.start(0);
-  };
-  S.setMood = function (light) { mood = !!light; musicRate = mood ? 1.1 : 1; if (bedSrc && bedSrc.playbackRate) bedSrc.playbackRate.value = musicRate; if (S.on) { if (mood) startAmb(); else stopAmb(); } };
+  S.setMood = function (light) { mood = !!light; musicRate = 1; if (moodLP && ac) { var t = ac.currentTime; moodLP.frequency.cancelScheduledValues(t); moodLP.frequency.linearRampToValueAtTime(mood ? 1700 : 22000, t + 1.5); wetG.gain.linearRampToValueAtTime(mood ? (small ? 0.3 : 0.42) : (small ? 0.18 : 0.26), t + 1.5); } if (bedSrc && bedSrc.playbackRate) bedSrc.playbackRate.value = musicRate; if (S.on) { if (mood) startAmb(); else stopAmb(); } };
   S.intro3D = function (ms) { i0 = performance.now(); iDur = ms; };
   S.setScroll = function (y) { scrollAng = y * 0.0016; };
   function orbit(now) {

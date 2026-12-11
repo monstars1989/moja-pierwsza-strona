@@ -1,25 +1,55 @@
-/* Jeden plik konfiguracji jakości i wydajności (czytają go script.js, agent.js, audio.js, wyspa.js).
-   „small” = telefon albo słaby laptop (<=4 rdzenie): ta sama historia, mniej obiektów. */
+/* Jeden plik konfiguracji jakości i wydajności (czytają go script.js, agent.js, audio.js, zachod.js).
+   Poziomy jakości: niski / średni / wysoki / ultra. Wybór automatyczny wg rozdzielczości ekranu (screen * dpr), GPU i rdzeni;
+   w trakcie działania jakość spada dynamicznie, gdy fps jest za niski (script.js: PS_CFG.downgrade()).
+   Co włącza który poziom – tabela TIERS poniżej i w README. */
 (function () {
   'use strict';
-  var small = innerWidth < 700 || (navigator.hardwareConcurrency || 8) <= 4;
   var dpr = window.devicePixelRatio || 1;
-  window.PS_CFG = {
-    small: small,
+  var phys = Math.max(screen.width, screen.height) * dpr;               // fizyczna dłuższa krawędź ekranu w pikselach
+  var cores = navigator.hardwareConcurrency || 8, mem = navigator.deviceMemory || 8;
+  var phone = innerWidth < 700 || (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700);
+  var gpu = '';
+  try { var c = document.createElement('canvas'), g = c.getContext('webgl'), e = g && g.getExtension('WEBGL_debug_renderer_info'); gpu = e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : ''; } catch (err) {}
+  var gpuWeak = /swiftshader|llvmpipe|software|microsoft basic/i.test(gpu), gpuMid = /intel|uhd|iris|mali|adreno|powervr|apple (a|m)\d/i.test(gpu) && !/apple m(1|2|3|4)\s?(pro|max|ultra)/i.test(gpu);
+
+  var TIERS = {
+    niski:  { q: 0.45, dpr2d: 1,    glDpr: 1,    gpuCap: 1,   video: 'plakat', particles: 0.4, post: false, msaa: false },
+    sredni: { q: 0.7,  dpr2d: 1.25, glDpr: 1.25, gpuCap: 1.25, video: '1080',  particles: 0.7, post: false, msaa: true },
+    wysoki: { q: 1,    dpr2d: 1.5,  glDpr: 2,    gpuCap: 2,   video: 'auto',  particles: 1,   post: true,  msaa: true },
+    ultra:  { q: 1.25, dpr2d: 2,    glDpr: 2.5,  gpuCap: 3,   video: '1440',  particles: 1.25, post: true, msaa: true }
+  };
+  var order = ['niski', 'sredni', 'wysoki', 'ultra'];
+  function pick() {
+    if (phone) return (cores >= 6 && mem >= 4 && !gpuWeak) ? 'sredni' : 'niski';
+    if (gpuWeak || cores <= 4 || mem <= 4) return 'sredni';
+    if (gpuMid && phys > 2600) return 'sredni';
+    if (phys >= 3200 && cores >= 8 && !gpuMid) return 'ultra';   // 4K na mocnym GPU
+    return 'wysoki';                                              // 1080p i 1440p
+  }
+  var tierName = pick(), T = TIERS[tierName];
+  var P = window.PS_CFG = {
+    tier: tierName, tiers: TIERS, gpu: gpu, physPx: phys,
+    small: phone || tierName === 'niski' || tierName === 'sredni' && (cores <= 4 || innerWidth < 700),
     reduce: matchMedia('(prefers-reduced-motion: reduce)').matches,
-    quality: small ? 0.5 : 1,                 // mnożnik startowy, adaptacyjnie maleje przy niskim fps
-    dpr: Math.min(dpr, small ? 1.25 : 1.5),   // płótna 2D
-    glDpr: small ? 1.25 : Math.min(dpr, 2),   // WebGL (adaptacyjnie w dół)
-    burstScale: small ? 0.4 : 1,              // wielkość wybuchów cząsteczek
-    particles: small ? 240 : 600,             // pula cząsteczek bitwy/konfetti
-    introParticles: small ? 140 : 360,
-    rainColumns: small ? 66 : 150,            // deszcz znaków w intro
-    squads: small ? 1 : 3, squadSize: small ? 6 : 5, // eskadry dronów (ciemny)
-    swarm: small ? 5 : 10,                    // mini-drony na orbitach (ciemny)
-    carriers: small ? 3 : 6,                  // nosiciele sekcji (drony / kraby)
-    ballRings: small ? 24 : 56,               // gęstość lusterek na kuli disco
-    agentParticles: small ? 1100 : 2800,      // cząsteczki składania Agenta
-    crabs: small ? 6 : 14, palms: small ? 2 : 4, // jasny: scena wyspy
     audio: { music: 0.34, duck: 0.16, voice: 1.55, fx: 1, ambient: 0.09 } // mikser: poziomy i ducking w jednym miejscu
   };
+  function apply() {
+    var t = TIERS[P.tier], s = P.small;
+    P.quality = t.q; P.post = t.post; P.msaa = t.msaa;
+    P.dpr = Math.min(dpr, t.dpr2d);                       // płótna 2D
+    P.glDpr = Math.min(dpr, t.glDpr);                     // WebGL (adaptacyjnie w dół)
+    P.glDprMax = Math.min(dpr, t.gpuCap);                 // sufit dla dynamicznej rozdzielczości
+    P.burstScale = s ? 0.4 : t.particles;                 // wielkość wybuchów
+    P.particles = Math.round((s ? 240 : 600) * t.particles);
+    P.introParticles = Math.round((s ? 140 : 360) * t.particles);
+    P.rainColumns = Math.round((s ? 66 : 150) * t.particles);
+    P.squads = s ? 1 : (P.tier === 'ultra' ? 4 : 3); P.squadSize = s ? 6 : 5;
+    P.swarm = s ? 5 : (P.tier === 'ultra' ? 14 : 10);
+    P.carriers = s ? 3 : 6;
+    P.agentParticles = Math.round((s ? 1100 : 2800) * (P.tier === 'ultra' ? 1.4 : 1));
+    // film tła (ciemny): 1080p lub 1440p wg wysokości ekranu w pikselach fizycznych; telefon: plakat
+    P.video = t.video === 'auto' ? (Math.min(screen.width, screen.height) * dpr > 1300 || phys > 2700 ? '1440' : '1080') : t.video;
+  }
+  P.downgrade = function () { var i = order.indexOf(P.tier); if (i > 0) { P.tier = order[i - 1]; apply(); return true; } return false; };
+  apply();
 })();

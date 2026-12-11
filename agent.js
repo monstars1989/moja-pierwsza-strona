@@ -36,7 +36,7 @@
   A.joke = function (idx) {
     if (!soundOn || speaking) return false; // kawał nigdy nie przerywa narracji ani innego kawału
     var i = idx != null ? idx : (function () { var k; do { k = (Math.random() * JOKES.length) | 0; } while (k === lastJoke); return k; })();
-    lastJoke = i; say(JOKES[i]); A.gesture(Math.random() < 0.5 ? 'taniec' : 'podskok'); return true;
+    lastJoke = i; say(JOKES[i]); A.gesture('prezentuje'); return true;
   };
   var GESTY = { start: 'macha', 'o-mnie': 'prezentuje', zajecia: 'wskazuje', sciezka: 'prezentuje', nauka: 'wskazuje', projekty: 'prezentuje', kontakt: 'macha' };
   var cap = document.getElementById('capt'), capTxt = cap && cap.querySelector('.txt');
@@ -97,13 +97,13 @@
     var io = new IntersectionObserver(function (ws) {
       ws.forEach(function (w) {
         if (!w.isIntersecting) return;
-        var id = w.target.id === 'start' ? 'start' : w.target.id;
+        var id = w.target.getAttribute('data-narr');
         if (A.onSection) A.onSection(id);
         var it = NARRACJA.filter(function (n) { return n.id === id; })[0];
         if (it && soundOn && !spoken[id]) say(it);
       });
     }, { threshold: 0.45 });
-    NARRACJA.forEach(function (n) { var e = document.getElementById(n.id); if (e) { secEls.push(e); io.observe(e); } });
+    NARRACJA.forEach(function (n) { document.querySelectorAll('[data-narr="' + n.id + '"]').forEach(function (e) { secEls.push(e); io.observe(e); }); });
   }
   observe();
   document.addEventListener('snd:change', function (e) {
@@ -111,7 +111,7 @@
     if (!soundOn) { stopSpeech(); if (cap) cap.classList.remove('on'); return; }
     // po włączeniu: od razu powitanie (albo aktualna sekcja)
     var cur = 'start', mid = innerHeight * 0.45;
-    secEls.forEach(function (s) { var r = s.getBoundingClientRect(); if (r.top <= mid && r.bottom >= mid) cur = s.id; });
+    secEls.forEach(function (s) { var r = s.getBoundingClientRect(); if (r.top <= mid && r.bottom >= mid) cur = s.getAttribute('data-narr'); });
     spoken = {}; say(NARRACJA.filter(function (n) { return n.id === cur; })[0] || NARRACJA[0]);
   });
 
@@ -181,7 +181,7 @@
     pts = new T.Points(geo, new T.PointsMaterial({ color: 0x67e8f9, size: S ? 5 : 6, sizeAttenuation: false, map: dot, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
     pts.frustumCulled = false; rig.add(pts);
     holder.visible = false; G.sc.add(holder); holder.position.z = -60;
-    built = true; A.ready = true; setTimeout(loadSide, 2500);
+    built = true; A.ready = true; 
     document.documentElement.classList.add('agent-on');
     if (ctx.introDone && ctx.introDone()) A.begin();
   }
@@ -192,80 +192,10 @@
     mats.forEach(function (m) { m.opacity = al; });
   }
 
-  /* ---------- taniec na wejściu: groove w rytm (120 BPM) → zejście do parteru → obroty, windmill, headspin → freeze → wstaje i macha ---------- */
-  var dance = { on: false, t: 0, spin: 0, P: {} };
-  var DT = 10.6, BPM_T = 0.5; // czas trwania; długość uderzenia (120 BPM)
-  var SEG = [ // [od, do]
-    ['groove', 0, 3.6], ['down', 3.6, 4.4], ['step', 4.4, 5.6], ['windmill', 5.6, 7.3], ['head', 7.3, 8.5], ['freeze', 8.5, 9.6], ['up', 9.6, 10.6]
-  ];
-  function segAt(t) { for (var i = 0; i < SEG.length; i++) if (t < SEG[i][2]) return SEG[i][0]; return 'end'; }
-  function danceTarget(seg, t, amp) {
-    var s1 = Math.sin(t * Math.PI * 2 / (BPM_T * 2)), b4 = Math.sin(t * Math.PI * 2 / BPM_T), T = { dx: 0, dy: 0.5, lie: 0, tilt: 0, spinRate: 0, hz: 0, hy: 0, sx: 0, sz: 0, ULl: 0, ULr: 0, LLl: 0, LLr: 0, RA: 0.12, LA: -0.12, RF: 0, LF: 0, hx: 0, lz: 0, rz: 0 };
-    if (seg === 'groove') { // kołysanie, krok w bok, ruchy rąk w rytm
-      T.dx = 0.07 * s1 * amp; T.dy = 0.5 - 0.014 * Math.abs(b4) * amp; T.hz = 0.14 * s1 * amp; T.sz = -0.08 * s1 * amp; T.sx = 0.05 * b4 * amp;
-      T.ULl = -0.4 * Math.max(0, s1) * amp; T.ULr = -0.4 * Math.max(0, -s1) * amp; T.LLl = 0.6 * Math.max(0, s1) * amp; T.LLr = 0.6 * Math.max(0, -s1) * amp;
-      T.RA = 0.7 + 0.7 * Math.sin(t * Math.PI * 2 / BPM_T) * amp; T.LA = -(0.7 + 0.7 * Math.sin(t * Math.PI * 2 / BPM_T + Math.PI) * amp);
-      T.RF = 0.9 * (0.5 + 0.5 * Math.sin(t * Math.PI * 2 / BPM_T)); T.LF = -0.9 * (0.5 + 0.5 * Math.sin(t * Math.PI * 2 / BPM_T + Math.PI)); T.hx = 0.14 * b4 * amp;
-    } else if (seg === 'down') { T.dy = 0.3; T.ULl = T.ULr = -1.15; T.LLl = T.LLr = 1.75; T.sx = 0.3; T.RA = 0.9; T.LA = -0.9; T.hx = 0.2; }
-    else if (seg === 'step') { // „sześć kroków” w przysiadzie z obrotem
-      var w = Math.sin(t * 14); T.dy = 0.3; T.spinRate = 5.5; T.ULl = -1.1 + 0.45 * w; T.ULr = -1.1 - 0.45 * w; T.LLl = T.LLr = 1.7; T.sx = 0.45; T.RA = 0.5; T.LA = -0.5; T.hx = 0.2;
-    } else if (seg === 'windmill') { // na plecach, obrót wokół pionu, nogi nożycami
-      var w2 = Math.sin(t * 10); T.dy = 0.15; T.lie = 1.35; T.spinRate = 5.2; T.ULl = -1.5 + 0.5 * w2; T.ULr = -1.5 - 0.5 * w2; T.LLl = T.LLr = 0.5; T.RA = 1.0; T.LA = -1.0; T.hx = -0.2;
-    } else if (seg === 'head') { // headspin w uproszczeniu: do góry nogami, szybki obrót
-      T.dy = 0.5; T.lie = Math.PI; T.spinRate = 9; T.lz = 0.35; T.rz = -0.35; T.ULl = -0.2; T.ULr = -0.2; T.RA = 0.5; T.LA = -0.5;
-    } else if (seg === 'freeze') { // pozycja zamrożona: przechył, jedna ręka podpiera, kolano w górę
-      T.dy = 0.3; T.lie = 2.35; T.ULl = -1.25; T.LLl = 1.5; T.ULr = -0.25; T.RA = 1.25; T.LA = -0.3; T.hx = 0.25;
-    }
-    return T;
-  }
-  function danceStep(dts, now, sn) {
-    dance.t += dts; var seg = segAt(dance.t), amp = 0.75 + 0.55 * (sn ? sn.bass() : 0.3), P = dance.P, T = danceTarget(seg, dance.t, amp), k = Math.min(1, dts * (seg === 'groove' ? 14 : 9)), key;
-    if (seg === 'end') { dance.on = false; A.gesture('macha'); gestT = 0; return; }
-    for (key in T) P[key] = (P[key] == null ? T[key] : P[key] + (T[key] - P[key]) * k);
-    dance.spin += (T.spinRate - (dance.spinR || 0)) * Math.min(1, dts * 6) * 0 + 0; dance.spinR = (dance.spinR || 0) + (T.spinRate - (dance.spinR || 0)) * Math.min(1, dts * 6);
-    dance.spin += dance.spinR * dts;
-    if (seg === 'up') { var s0 = dance.spin; dance.spin += (Math.round(s0 / (Math.PI * 2)) * Math.PI * 2 - s0) * Math.min(1, dts * 6); }
-    dg.position.x = P.dx; dg.position.y = P.dy; dg.rotation.set(P.tilt, dance.spin, P.lie);
-    rig.rotation.set(0, 0, 0); rig.position.y = -0.5;
-    applyBone('hips', 0, P.hy, P.hz); applyBone('spine', P.sx, 0, P.sz);
-    applyBone('leftupleg', P.ULl, 0, P.lz); applyBone('rightupleg', P.ULr, 0, P.rz); applyBone('leftleg', P.LLl, 0, 0); applyBone('rightleg', P.LLr, 0, 0);
-    applyBone('rightarm', P.RA, 0, 0); applyBone('leftarm', P.LA, 0, 0); applyBone('rightforearm', P.RF, 0, 0); applyBone('leftforearm', P.LF, 0, 0);
-    applyBone('neck', 0, 0, 0); applyBone('head', P.hx, 0, 0);
-  }
-  A.dance = function () { if (!built || !started || ap < 0.9 || dance.on) return false; dance.on = true; dance.t = 0; dance.spin = 0; dance.spinR = 0; dance.P = {}; return true; };
-  A.ap = function () { return ap; }; A.dbg = function () { return { ap: ap, aT: cur.aT, a: cur.a, k: cur.k, h: cur.h, x: cur.x, y: cur.y, built: built, started: started }; };
-  A.dancing = function () { return dance.on; };
   A.hit = function (x, y) { // kliknięcie w postać: nowy kawał i taniec
     var s = A.screen; if (!s || ap < 0.8 || x < s.x - s.h * 0.28 || x > s.x + s.h * 0.28 || y < s.y - s.h / 2 || y > s.y + s.h / 2) return false;
-    A.dance(); if (soundOn) A.joke(); return true;
+    if (soundOn) A.joke(); else A.gesture('prezentuje'); return true;
   };
-  /* ---------- mały pomocnik 3D (robot-3d.glb z pakietu): unosi się obok Agenta w hero, patrzy za kursorem, buja się w rytm ---------- */
-  var side = null, sideHolder = null;
-  function loadSide() {
-    if (S || side !== null) return; side = false;
-    var sc = document.createElement('script'); sc.src = 'assets/pomocnik.js';
-    sc.onload = function () {
-      try {
-        new N.GLTFLoader().setMeshoptDecoder(N.MeshoptDecoder).parse(b64ToBuf(window.__R3D), '', function (g) {
-          sideHolder = new T.Group(); var m = g.scene, bb = new T.Box3().setFromObject(m); m.position.sub(bb.getCenter(new T.Vector3())); sideHolder.add(m);
-          m.traverse(function (o) { if (o.isMesh && o.material && o.material.map) { o.material.map.anisotropy = G.ren.capabilities.getMaxAnisotropy(); } });
-          sideHolder.visible = false; G.sc.add(sideHolder); side = true;
-        }, function () {});
-      } catch (e) {}
-    };
-    sc.onerror = function () {}; document.head.appendChild(sc);
-  }
-  function stepSide(dts, now, W, H, m, sn) {
-    if (!side || !sideHolder) return;
-    var show = ap > 0.95 && cur.k < 0.15 && cur.a > 0.5 && W >= 1000;
-    sideHolder.visible = show; if (!show) { A.side = null; return; }
-    var sz = cur.h * 0.26, bass = sn ? sn.bass() : 0, bob = Math.sin(now * 0.003) * cur.h * 0.02 + bass * cur.h * 0.02;
-    var px = cur.x + cur.h * 0.42, py = cur.y - cur.h * 0.62 + bob;
-    sideHolder.scale.setScalar(sz); sideHolder.position.set(px - W / 2, -(py - H / 2), -40);
-    var yaw = Math.max(-0.7, Math.min(0.7, (m.x * W - px) / W * 1.6)), pit = Math.max(-0.4, Math.min(0.4, (m.y * H - py) / H * 0.6));
-    sideHolder.rotation.y += (yaw - sideHolder.rotation.y) * Math.min(1, dts * 6); sideHolder.rotation.x += (pit - sideHolder.rotation.x) * Math.min(1, dts * 6); sideHolder.rotation.z = Math.sin(now * 0.002) * 0.08;
-    A.side = { x: px, y: py, r: sz * 0.5 };
-  }
   A.begin = function () { if (!built || started) return; started = true; ap = 0; holder.visible = true; };
 
   /* ---------- gesty ---------- */
@@ -276,8 +206,7 @@
     if (gest === 'macha') { poseT.RA = 1.75; poseT.RF = wave * 0.5; }
     else if (gest === 'wskazuje') { poseT.RA = 1.0; poseT.RF = 0.25; }
     else if (gest === 'prezentuje') { poseT.RA = 0.75; poseT.LA = -0.75; }
-    else if (gest === 'taniec') { poseT.RA = 1.4 + Math.sin(gestT * 9) * 0.5; poseT.LA = -(1.4 + Math.cos(gestT * 9) * 0.5); poseT.RF = Math.sin(gestT * 9) * 0.6; }
-    else if (gest === 'podskok') { poseT.RA = 1.7; poseT.LA = -1.7; }
+
     if (gestT > 5.5 && gest !== 'idle') gest = 'idle';
   }
   var rq = null;
@@ -341,16 +270,14 @@
       pts.material.opacity = Math.min(1, ap / 0.08) * (ap < 0.82 ? 1 : Math.max(0, 1 - (ap - 0.82) / 0.18));
       pts.visible = pts.material.opacity > 0.01;
     } else pts.visible = false; // po złożeniu cząsteczki gasną całkowicie
-    if (ap >= 0.99 && !A.done) { A.done = true; if (!A.danced) { A.danced = true; setTimeout(function () { A.dance(); }, 700); } if (sn) sn.play('puls', cur.x, cur.y - cur.h * 0.5); if (ctx.onAssembled) ctx.onAssembled(cur.x, cur.y - cur.h * 0.5); }
+    if (ap >= 0.99 && !A.done) { A.done = true; if (sn) sn.play('puls', cur.x, cur.y - cur.h * 0.5); if (ctx.onAssembled) ctx.onAssembled(cur.x, cur.y - cur.h * 0.5); }
     if (ap < 0.5) A.done = false;
     // częstsze gesty
-    if (A.disco && gest !== 'taniec') { A.gesture('taniec'); gestT = 0; }
     jokeT -= dts; if (jokeT <= 0) { if (soundOn && !speaking && ap > 0.95 && performance.now() - lastScrollT > 8000) { A.joke(); jokeT = 40 + Math.random() * 20; } else jokeT = 6; }
     autoT -= dts; if (autoT <= 0 && !speaking && ap > 0.95) { A.gesture(['macha', 'wskazuje', 'prezentuje'][(Math.random() * 3) | 0]); gestT = 3.2; autoT = 2.5 + Math.random() * 2.5; }
     // ruch: oddech, głowa śledzi kursor, gesty albo taniec
     gestT += dts;
-    if (dance.on) danceStep(dts, now, sn);
-    else {
+    {
       setPose();
       cur.ra = smooth(cur.ra || 0.12, poseT.RA, dts); cur.la = smooth(cur.la || -0.12, poseT.LA, dts); cur.rf = smooth(cur.rf || 0, poseT.RF, dts);
       applyBone('rightarm', cur.ra, 0, 0); applyBone('leftarm', cur.la, 0, 0); applyBone('rightforearm', 0, 0, cur.rf);
@@ -364,10 +291,9 @@
       dg.rotation.x += (0 - dg.rotation.x) * Math.min(1, dts * 6); dg.rotation.z += (0 - dg.rotation.z) * Math.min(1, dts * 6);
       var sp0 = dg.rotation.y; dg.rotation.y += (Math.round(sp0 / (Math.PI * 2)) * Math.PI * 2 - sp0) * Math.min(1, dts * 5);
       rig.rotation.y = Math.sin(now * 0.0004) * 0.08 + cur.gy * 0.15;
-      var dancing = gest === 'taniec' || gest === 'podskok' || A.disco, hop = dancing ? Math.abs(Math.sin(now * 0.007)) * 0.045 : 0;
-      rig.position.y = -0.5 + Math.sin(now * 0.0018) * 0.004 + hop; rig.rotation.z = dancing && gest === 'taniec' || A.disco ? Math.sin(now * 0.006) * 0.07 : 0;
+      var dancing = false, hop = 0;
+      rig.position.y = -0.5 + Math.sin(now * 0.0018) * 0.004 + hop; rig.rotation.z = 0;
     }
-    stepSide(dts, now, W, H, m, sn);
     A.screen = { x: cur.x, y: cur.y - cur.h * 0.5, h: cur.h, alpha: cur.a };
   };
   function S_snd() { return window.Snd && window.Snd.on ? window.Snd : null; }
