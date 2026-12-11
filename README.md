@@ -33,3 +33,9 @@ Biblioteka three.js (licencja MIT) jest wbudowana w `nanoboty.js`.
 - animacje wyłączone przy ustawieniu systemowym „ogranicz ruch”.
 
 Praca z kursu AI Master Mentoring (2026), rozwijana z Claude.
+
+## Dźwięk i asystent
+
+- Dźwięk startuje dopiero po kliknięciu „Włącz dźwięk” (wymóg przeglądarek); przycisk „Wycisz” jest zawsze widoczny. To dźwięk przestrzenny 3D (HRTF), najlepiej w słuchawkach, nie Dolby Atmos.
+- Narrator: nagrane pliki mp3 w `assets/glos/` (lista sekcja → tekst → plik w `agent.js`), zapasowo syntezator przeglądarki.
+- Układ warstw: roboty, drony i efekty latają pod treścią i omijają bloki tekstu; treść jest widoczna od razu.

@@ -7,13 +7,13 @@
 
   /* ---------- narracja: sekcja → tekst → plik ---------- */
   var NARRACJA = [
-    { id: 'start',    tekst: 'Cześć! Jestem asystentem AI. Złożyłem się z cząsteczek, żeby oprowadzić cię po tej stronie. Przewijaj, a ja powiem, co tu znajdziesz.', plik: null },
-    { id: 'o-mnie',   tekst: 'Patryk to praktyk z budowy, który uczy się programować. Zna pracę od strony ekipy i klienta, a dziś łączy to doświadczenie z AI.', plik: null },
-    { id: 'zajecia',  tekst: 'Zajmuje się trzema rzeczami: budowlanką i wykończeniami, narzędziami z AI oraz weryfikacją i bezpieczeństwem. Gdy czegoś nie wiadomo, mam powiedzieć nie wiem, a nie zgadywać.', plik: null },
-    { id: 'sciezka',  tekst: 'Jego droga zaczęła się od reklamy wizualnej i eventów, potem przyszły wykończenia pod klucz, a teraz jest AI w służbie firm remontowych.', plik: null },
-    { id: 'nauka',    tekst: 'Uczy się w kursie AI Master Mentoring: pracy z Claude, Gita i GitHuba, bezpiecznej pracy z AI, terminala, czytania kodu, testów i tego, jak działa internet.', plik: null },
-    { id: 'projekty', tekst: 'Jest na początku drogi, więc pokazuje tylko to, co naprawdę istnieje. Jedno narzędzie jest w budowie, a ta strona jest gotowa.', plik: null },
-    { id: 'kontakt',  tekst: 'To już prawie koniec. Zajrzyj na jego GitHub, tam są repozytoria i aktualne postępy. Dziękuję za wizytę!', plik: null }
+    { id: 'start',    tekst: 'Cześć! Jestem asystentem AI. Złożyłem się z cząsteczek, żeby oprowadzić cię po tej stronie. Przewijaj, a ja powiem, co tu znajdziesz.', plik: 'assets/glos/01-start.mp3' },
+    { id: 'o-mnie',   tekst: 'Patryk to praktyk z budowy, który uczy się programować. Zna pracę od strony ekipy i klienta, a dziś łączy to doświadczenie z AI.', plik: 'assets/glos/02-o-mnie.mp3' },
+    { id: 'zajecia',  tekst: 'Zajmuje się trzema rzeczami: budowlanką i wykończeniami, narzędziami z AI oraz weryfikacją i bezpieczeństwem. Gdy czegoś nie wiadomo, mam powiedzieć nie wiem, a nie zgadywać.', plik: 'assets/glos/03-zajecia.mp3' },
+    { id: 'sciezka',  tekst: 'Jego droga zaczęła się od reklamy wizualnej i eventów, potem przyszły wykończenia pod klucz, a teraz jest AI w służbie firm remontowych.', plik: 'assets/glos/04-sciezka.mp3' },
+    { id: 'nauka',    tekst: 'Uczy się w kursie AI Master Mentoring: pracy z Claude, Gita i GitHuba, bezpiecznej pracy z AI, terminala, czytania kodu, testów i tego, jak działa internet.', plik: 'assets/glos/05-nauka.mp3' },
+    { id: 'projekty', tekst: 'Jest na początku drogi, więc pokazuje tylko to, co naprawdę istnieje. Jedno narzędzie jest w budowie, a ta strona jest gotowa.', plik: 'assets/glos/06-projekty.mp3' },
+    { id: 'kontakt',  tekst: 'To już prawie koniec. Zajrzyj na jego GitHub, tam są repozytoria i aktualne postępy. Dziękuję za wizytę!', plik: 'assets/glos/07-kontakt.mp3' }
   ];
   var GESTY = { start: 'macha', 'o-mnie': 'prezentuje', zajecia: 'wskazuje', sciezka: 'prezentuje', nauka: 'wskazuje', projekty: 'prezentuje', kontakt: 'macha' };
   var cap = document.getElementById('capt'), capTxt = cap && cap.querySelector('.txt');
@@ -85,7 +85,7 @@
   /* ---------- model 3D ---------- */
   var G = null, T = null, N = null, S = null, ctx = null;
   var holder, rig, model, skinned, bones = {}, rest = {}, U = { uTime: { value: 0 }, uVoice: { value: 0 }, uHeadY: { value: 1.42 } };
-  var plane, pts, pPos, pTarget, pStart, pDelay, NP = 0, t0 = -1, started = false, built = false;
+  var mats = [], plane, pts, pPos, pTarget, pStart, pDelay, NP = 0, t0 = -1, started = false, built = false;
   var cur = { x: 0, y: 0, h: 300, tx: 0, ty: 0, th: 300, gy: 0, gp: 0 };
   var gest = 'idle', gestT = 0, RAW_H = 1.7;
   var pose = { RA: 0, LA: 0, RF: 0, LF: 0 }, poseT = { RA: 0, LA: 0, RF: 0, LF: 0 };
@@ -108,12 +108,11 @@
     model = gltf.scene; holder = new T.Group(); rig = new T.Group(); holder.add(rig); rig.add(model);
     G.ren.localClippingEnabled = true;
     plane = new T.Plane(new T.Vector3(0, -1, 0), 0);
-    var mats = [];
     model.traverse(function (o) {
       if (o.isBone) { bones[o.name.toLowerCase()] = o; rest[o.name.toLowerCase()] = o.quaternion.clone(); }
       if (!o.isMesh) return;
       skinned = o; o.frustumCulled = false;
-      var m = new T.MeshPhysicalMaterial({ map: o.material.map, metalness: 0.1, roughness: 0.25, clearcoat: 0.9, clearcoatRoughness: 0.18, envMapIntensity: 1.1, clippingPlanes: [plane] });
+      var m = new T.MeshPhysicalMaterial({ map: o.material.map, metalness: 0.1, roughness: 0.25, clearcoat: 0.9, clearcoatRoughness: 0.18, envMapIntensity: 1.1, clippingPlanes: [plane], transparent: false });
       m.onBeforeCompile = function (sh) {
         sh.uniforms.uTime = U.uTime; sh.uniforms.uVoice = U.uVoice; sh.uniforms.uHeadY = U.uHeadY;
         sh.vertexShader = 'varying vec3 vLoc;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vLoc = transformed;');
@@ -149,6 +148,12 @@
     if (ctx.introDone && ctx.introDone()) A.begin();
   }
 
+  var lastTr = null;
+  function setAlpha(al) {
+    var tr = al < 0.99; if (tr !== lastTr) { lastTr = tr; mats.forEach(function (m) { m.transparent = tr; m.needsUpdate = true; }); }
+    mats.forEach(function (m) { m.opacity = al; });
+    if (pts) pts.visible = al > 0.5;
+  }
   A.begin = function () { if (!built || started) return; started = true; t0 = performance.now(); holder.visible = true; };
 
   /* ---------- gesty ---------- */
@@ -172,14 +177,20 @@
 
   /* ---------- układ: hero (w slocie) → dok przy prawej krawędzi ---------- */
   function layout() {
-    var W = ctx.W(), H = ctx.H(), slot = document.querySelector('.hero-art'), sy = window.scrollY || 0, mob = W < 800;
+    var W = ctx.W(), H = ctx.H(), slot = document.querySelector('.hero-art'), mob = W < 800;
     var rc = slot ? slot.getBoundingClientRect() : { left: W * 0.6, top: 100, width: 300, height: 500 };
-    var heroH = Math.max(rc.height, mob ? 260 : 460), heroCX = rc.left + rc.width / 2, heroBottom = rc.top + rc.height;
-    var dockH = mob ? Math.min(H * 0.22, 150) : Math.min(H * 0.46, 380), dockCX = W - dockH * 0.32 - (mob ? 6 : 24), dockBottom = H - 6;
+    var heroH = mob ? Math.min(rc.height, 250) : Math.max(rc.height, 440), heroCX = rc.left + rc.width / 2, heroBottom = rc.top + rc.height - (mob ? 0 : 0);
+    if (mob) { // telefon: tylko w hero, pod tekstem, mniejszy; jedzie razem ze stroną
+      cur.tx = heroCX; cur.th = heroH; cur.ty = heroBottom; cur.k = 0; cur.aT = (rc.bottom < 0 || rc.top > H) ? 0 : 1; return;
+    }
+    // komputer: duży w hero (obok tekstu), potem mały półprzezroczysty dok w rogu, który znika, gdy nachodzi na tekst
+    var sy = window.scrollY || 0;
+    var dockH = Math.min(H * 0.3, 250), dockCX = W - dockH * 0.3 - 16, dockBottom = H - 8;
     var k = Math.min(1, Math.max(0, (sy - 40) / Math.max(200, rc.height * 0.8))); k = k * k * (3 - 2 * k);
-    cur.tx = heroCX + (dockCX - heroCX) * k; cur.th = heroH + (dockH - heroH) * k;
-    cur.ty = heroBottom + (dockBottom - heroBottom) * k; // dolna krawędź (stopy)
-    cur.k = k;
+    cur.tx = heroCX + (dockCX - heroCX) * k; cur.th = heroH + (dockH - heroH) * k; cur.ty = heroBottom + (dockBottom - heroBottom) * k; cur.k = k;
+    var aT = k < 0.3 ? 1 : 0.6;
+    if (k >= 0.3 && ctx.overlaps && ctx.overlaps(cur.tx - cur.th * 0.3, cur.ty - cur.th - 4, cur.tx + cur.th * 0.3, cur.ty + 4)) aT = 0;
+    cur.aT = aT;
   }
 
   A.update = function (dt, now) {
@@ -188,6 +199,8 @@
     layout();
     var f = Math.min(1, dts * 5); if (cur.h === 300 && cur.x === 0) { cur.x = cur.tx; cur.y = cur.ty; cur.h = cur.th; }
     cur.x += (cur.tx - cur.x) * f; cur.y += (cur.ty - cur.y) * f; cur.h += (cur.th - cur.h) * f;
+    cur.a = (cur.a == null ? 1 : cur.a) + ((cur.aT == null ? 1 : cur.aT) - (cur.a == null ? 1 : cur.a)) * Math.min(1, dts * 5);
+    setAlpha(cur.a); if (cur.a < 0.02) { holder.visible = false; A.screen = null; return; } holder.visible = true;
     holder.scale.setScalar(cur.h);
     holder.position.set(cur.x - W / 2, -(cur.y - H / 2), -60);
     U.uTime.value = now * 0.001;
@@ -222,7 +235,7 @@
     applyBone('neck', 0, cur.gy * 0.4, 0); applyBone('head', cur.gp, cur.gy * 0.6, 0);
     rig.rotation.y = Math.sin(now * 0.0004) * 0.08 + cur.gy * 0.15;
     var br = Math.sin(now * 0.0018) * 0.004; rig.position.y = br;
-    A.screen = { x: cur.x, y: cur.y - cur.h * 0.5, h: cur.h };
+    A.screen = { x: cur.x, y: cur.y - cur.h * 0.5, h: cur.h, alpha: cur.a };
   };
   function S_snd() { return window.Snd && window.Snd.on ? window.Snd : null; }
 })();

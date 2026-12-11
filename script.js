@@ -32,13 +32,14 @@
   var bgc = document.getElementById('fx'), bx = bgc.getContext('2d');
   var rbc = document.getElementById('rb'), rx = rbc.getContext('2d');
   var inc = document.getElementById('introfx'), ix = inc.getContext('2d');
+  var fcc = document.getElementById('fxc'), cx2 = fcc.getContext('2d');
   function sizeCanvas(c, ctx) {
     c.width = Math.round(W * DPR); c.height = Math.round(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   }
   function resize() {
     W = innerWidth; H = innerHeight;
-    sizeCanvas(bgc, bx); sizeCanvas(rbc, rx); sizeCanvas(inc, ix);
+    sizeCanvas(bgc, bx); sizeCanvas(rbc, rx); sizeCanvas(inc, ix); sizeCanvas(fcc, cx2);
     if (typeof glResize === 'function') glResize();
     if (reduce && window.__bgReady) drawBG(0, true);
   }
@@ -73,14 +74,14 @@
   function addPulse(e) { pulses.push({ e: e, t: 0, v: 0.5 + rnd() * 0.7, rev: rnd() < 0.5, c: rnd() < 0.7 ? 'fx3' : 'fx2' }); }
 
   /* ---------- tło: pył, iskry, lasery, spadające znaki ---------- */
-  var dust = [], sparks = [], lasers = [], streams = [], laserT = 1500;
+  var dust = [], sparks = [], lasers = [], streams = [], laserT = 6000;
   var GLY = '01{}<>/=;()$#tokenclaudegitAI2FA'.split('');
   var WORDS = ['token', 'claude', 'git', 'AI', '0101', 'push', 'commit', 'test', '2FA', 'diff'];
   function initDust() {
     dust.length = 0;
     for (var i = 0; i < 140; i++) dust.push({ x: rnd(), y: rnd(), z: 0.2 + rnd() * 0.8, p: rnd() * TAU, s: rnd() < 0.15 ? 2 : 1 });
     streams.length = 0;
-    for (i = 0; i < 18; i++) streams.push({ x: rnd(), y: rnd() * 1.4 - 0.2, v: 0.04 + rnd() * 0.07, len: 6 + (rnd() * 8 | 0), ch: [] });
+    for (i = 0; i < 8; i++) streams.push({ x: rnd(), y: rnd() * 1.4 - 0.2, v: 0.04 + rnd() * 0.07, len: 6 + (rnd() * 8 | 0), ch: [] });
   }
   initDust(); window.__bgReady = true;
   function addSpark(arr, x, y, vx, vy, life, col) { arr.push({ x: x, y: y, vx: vx, vy: vy, l: life, m: life, c: col || 'fx4' }); }
@@ -158,7 +159,7 @@
     if (still) return;
     // --- lasery ---
     laserT -= t;
-    if (laserT <= 0 && lasers.length < (small ? 2 : 3)) { newLaser(); laserT = 1800 + rnd() * 2800; }
+    if (laserT <= 0 && lasers.length < 1) { newLaser(); laserT = 6000 + rnd() * 5000; }
     for (i = lasers.length - 1; i >= 0; i--) {
       var L = lasers[i]; L.t += t * 0.001; var q = L.t / L.d;
       if (q >= 1) { lasers.splice(i, 1); continue; }
@@ -169,7 +170,7 @@
       if (rnd() < 0.5) { var tt = rnd(); addSpark(sparks, L.x1 + (L.x2 - L.x1) * tt, L.y1 + (L.y2 - L.y1) * tt, (rnd() - 0.5) * 90, (rnd() - 0.5) * 90, 0.5, L.c); }
     }
     // --- iskry ---
-    if (rnd() < 0.03 * Q) burst(sparks, rnd() * W, rnd() * H, 8, 120, 'fx4');
+    if (rnd() < 0.012 * Q) burst(sparks, rnd() * W, rnd() * H, 6, 100, 'fx4');
     stepSparks(sparks, bx, t, lum);
     bx.globalCompositeOperation = 'source-over';
   }
@@ -186,8 +187,39 @@
 
   /* ---------- roboty (opływowe, zaokrąglone) ---------- */
   var robots = [], rsparks = [], queue = [], introDone = false, lastSpawn = 0, hot = 0;
-  var maxDeliver = small ? 6 : 14, maxAmbient = small ? 4 : 11;
+  var maxDeliver = small ? 3 : 4, maxAmbient = 3;
   var COLS = ['fx1', 'fx2', 'fx3'];
+  var maxAmbient2 = small ? 2 : 3;
+
+  /* strefy zakazane: prostokąty bloków tekstu, przycisków i menu (roboty ich unikają i latają pod nimi) */
+  var zones = [], zonesT = -1e9, ZSEL = '.top, h1, h2, h3, main p, .chips li, .btn, .badge, .timeline li, #capt.on';
+  function refreshZones(now) {
+    if (now - zonesT < 60) return; zonesT = now; zones.length = 0;
+    var els = document.querySelectorAll(ZSEL), i, rc;
+    for (i = 0; i < els.length; i++) { rc = els[i].getBoundingClientRect(); if (rc.width < 2 || rc.height < 2 || rc.bottom < -40 || rc.top > H + 40) continue; zones.push({ l: rc.left, t: rc.top, r: rc.right, b: rc.bottom, k: els[i].classList.contains('top') ? 'nav' : els[i].id === 'capt' ? 'capt' : 'text' }); }
+  }
+  addEventListener('scroll', function () { zonesT = -1e9; }, { passive: true });
+  function inZone(x, y, pad) {
+    for (var i = 0; i < zones.length; i++) { var z = zones[i]; if (x > z.l - pad && x < z.r + pad && y > z.t - pad && y < z.b + pad) return z; }
+    return null;
+  }
+  function rectHitsZone(l, t, r, b, excl) {
+    for (var i = 0; i < zones.length; i++) { var z = zones[i]; if (excl && excl.indexOf(z.k) >= 0) continue; if (l < z.r && r > z.l && t < z.b && b > z.t) return true; }
+    return false;
+  }
+  window.__zones = function () { refreshZones(performance.now() + 1e6 * 0); zonesT = -1e9; refreshZones(performance.now()); return zones.map(function (z) { return { l: z.l, t: z.t, r: z.r, b: z.b }; }); };
+  window.__hit = function (l, t, r, b, excl) { zonesT = -1e9; refreshZones(performance.now()); return rectHitsZone(l, t, r, b, excl); };
+  function repel(r, rad, dts) {
+    var z = inZone(r.x, r.y, rad); if (!z) return;
+    var dl = r.x - (z.l - rad), dr = (z.r + rad) - r.x, dtp = r.y - (z.t - rad), db = (z.b + rad) - r.y, m = Math.min(dl, dr, dtp, db), f = 2600 * dts;
+    if (m === dl) r.vx -= f; else if (m === dr) r.vx += f; else if (m === dtp) r.vy -= f; else r.vy += f;
+  }
+  // wolny punkt przy bloku (poza strefami zakazanymi), do którego robot dowozi ramkę
+  function freeSpot(el) {
+    var rc = el.getBoundingClientRect(), cx = rc.left + rc.width / 2, c = [[rc.left - 20, rc.top - 20], [rc.right + 20, rc.top - 20], [cx, rc.top - 26], [rc.left - 20, rc.bottom + 20], [rc.right + 20, rc.bottom + 20], [cx, rc.bottom + 26], [rc.left - 24, rc.top + rc.height / 2], [rc.right + 24, rc.top + rc.height / 2]], i;
+    for (i = 0; i < c.length; i++) if (c[i][0] > 16 && c[i][0] < W - 16 && c[i][1] > 20 && c[i][1] < H - 16 && !inZone(c[i][0], c[i][1], 26)) return { x: c[i][0], y: c[i][1] };
+    return null;
+  }
 
   function edgePoint() {
     var s = rnd() * 4 | 0, m = 60;
@@ -202,42 +234,34 @@
       c: COLS[rnd() * 3 | 0], el: el || null, st: ambient ? 'idle' : 'in', t: 0, ph: rnd() * TAU,
       tx: rnd() * W, ty: rnd() * H, amb: !!ambient, carry: !ambient, face: 0
     };
+    if (!ambient) { r.spot = freeSpot(el); if (!r.spot) return null; r.spotT = 0; }
     var tg = target(r); r.vx = (tg.x - r.x) * 0.5 + (rnd() - 0.5) * 120; r.vy = (tg.y - r.y) * 0.5 + (rnd() - 0.5) * 120;
-    if (GL && !ambient && gl3count() < maxGL) {
-      if (miniFactory && rnd() < 0.5) { r.d3 = miniFactory(); r.mini = true; }
-      else r.d3 = GL.N.createDron({ light: false, shadow: false, hover: 0, quality: small ? 'low' : undefined });
-      GL.sc.add(r.d3);
-    }
+    if (GL && !ambient && miniFactory) { r.d3 = miniFactory(); r.mini = true; GL.sc.add(r.d3); }
     robots.push(r); return r;
   }
   function inView(rc) { return rc.bottom > 40 && rc.top < H - 10 && rc.right > 0 && rc.left < W; }
   function target(r) {
     if (r.amb || !r.el) return { x: r.tx, y: r.ty };
-    var rc = r.el.getBoundingClientRect();
-    var x = Math.min(Math.max(rc.left + rc.width / 2, 30), W - 30);
-    var y = Math.min(Math.max(rc.top + Math.min(rc.height / 2, 120), 90), H - 40);
-    return { x: x, y: y };
+    return r.spot || { x: r.x, y: r.y };
   }
   function revealEl(el) {
     if (el.classList.contains('in')) return;
     el.classList.add('in');
-    var rc = el.getBoundingClientRect();
-    if (inView(rc)) {
-      for (var i = 0; i < 18; i++) addSpark(rsparks, rc.left + rnd() * rc.width, rc.top + rnd() * Math.min(rc.height, 160), (rnd() - 0.5) * 140, -rnd() * 90, 0.6, i % 3 ? 'fx1' : 'fx4');
-    }
-    if (el.id === 'hero-text') startTyping();
   }
   function dispatch(now) {
     if (!introDone || !queue.length) return;
     if (now - lastSpawn < 130) return;
     var active = 0; robots.forEach(function (r) { if (!r.amb) active++; });
-    if (active >= maxDeliver) return;
+    if (active >= maxDeliver) { flushOld(now); return; }
     queue.sort(function (a, b) { return a.getBoundingClientRect().top - b.getBoundingClientRect().top; });
     var el = queue.shift();
-    if (!inView(el.getBoundingClientRect())) { el.classList.add('in'); if (el.id === 'hero-text') startTyping(); return; }
-    spawnRobot(el, false); lastSpawn = now;
+    if (!inView(el.getBoundingClientRect()) || !GL || !miniFactory || !spawnRobot(el, false)) { el.classList.add('in'); return; }
+    lastSpawn = now;
   }
 
+  function flushOld(now) { // bezpiecznik: ramka nigdy nie czeka dłużej niż ok. 2 s
+    for (var i = queue.length - 1; i >= 0; i--) if (queue[i].__q && now - queue[i].__q > 1800) { queue[i].classList.add('in'); queue.splice(i, 1); }
+  }
   function pill(c, x, y, w, h) { // zaokrąglony prostokąt / kapsuła
     var r = Math.min(w, h) / 2;
     c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
@@ -287,23 +311,23 @@
   }
 
   function stepRobots(t, now) {
-    var dts = t * 0.001, i;
+    var dts = t * 0.001, i; refreshZones(now);
     // ambient: utrzymuj tłok
     var amb = 0; robots.forEach(function (r) { if (r.amb) amb++; });
-    if (introDone && amb < Math.floor(maxAmbient * Q * (small ? 1.5 : 1)) && rnd() < 0.05) spawnRobot(null, true);
+    if (introDone && !small && amb < maxAmbient && rnd() < 0.02) spawnRobot(null, true);
     for (i = robots.length - 1; i >= 0; i--) {
       var r = robots[i], tg = target(r), dx = tg.x - r.x, dy = tg.y - r.y, d = Math.hypot(dx, dy);
       r.t += dts;
       if (r.st === 'in') {
         var k = 14, damp = 3.2; // sprężyna z lekkim przeregulowaniem
         r.vx += (dx * k - r.vx * damp) * dts; r.vy += (dy * k - r.vy * damp) * dts;
-        var rcv = r.el.getBoundingClientRect();
+        var rcv = r.el.getBoundingClientRect(); if (r.t - r.spotT > 0.25) { r.spotT = r.t; var ns = freeSpot(r.el); if (ns) r.spot = ns; }
         if (!inView(rcv) && r.t > 0.4) { revealEl(r.el); r.st = 'out'; r.carry = false; pickExit(r); }
-        else if ((d < 24 && Math.hypot(r.vx, r.vy) < 260) || r.t > 3.2) { r.st = 'work'; r.t = 0; r.carry = false; sfx('spawanie', r.x, r.y); revealEl(r.el); sfx('zatrzask', r.x, r.y); }
+        else if ((d < 24 && Math.hypot(r.vx, r.vy) < 260) || r.t > 1.4) { r.st = 'work'; r.t = 0; r.carry = false; sfx('spawanie', r.x, r.y); revealEl(r.el); sfx('zatrzask', r.x, r.y); }
       } else if (r.st === 'work') {
         r.vx += (dx * 20 - r.vx * 5) * dts; r.vy += (dy * 20 - r.vy * 5) * dts;
         if (rnd() < 0.5) addSpark(rsparks, r.x + (rnd() - 0.5) * 30, r.y + 8, (rnd() - 0.5) * 80, 20 + rnd() * 50, 0.5, 'fx4');
-        if (r.t > 0.75) { r.st = 'out'; pickExit(r); }
+        if (r.t > 0.5) { r.st = 'out'; pickExit(r); }
       } else if (r.st === 'out') {
         var ex = r.tx - r.x, ey = r.ty - r.y, ed = Math.hypot(ex, ey) || 1;
         r.vx += (ex / ed) * 900 * dts; r.vy += (ey / ed) * 900 * dts;
@@ -312,8 +336,18 @@
         if (d < 40 || r.t > 5) { r.tx = rnd() * W; r.ty = rnd() * H; r.t = 0; }
         r.vx += (dx * 1.2 - r.vx * 1.4) * dts; r.vy += (dy * 1.2 - r.vy * 1.4) * dts;
       }
+      var rad = r.mini ? 22 * r.s : 28 * r.s;
+      repel(r, rad, dts);
       r.x += r.vx * dts; r.y += r.vy * dts;
-      if (rnd() < 0.35) addSpark(rsparks, r.x, r.y + 16 * r.s, (rnd() - 0.5) * 30 - r.vx * 0.05, 30 + rnd() * 40, 0.35, 'fx4');
+      var zz = inZone(r.x, r.y, rad);
+      if (zz && r.st === 'out') { burst(rsparks, r.x, r.y, 6, 80, r.c); dropGL(r); robots.splice(i, 1); continue; }
+      for (var it = 0; zz && it < 5; it++) { // twarda blokada: nie wchodzimy w blok tekstu (kilka przejść przy sąsiednich blokach)
+        var d1 = r.x - (zz.l - rad), d2 = (zz.r + rad) - r.x, d3 = r.y - (zz.t - rad), d4 = (zz.b + rad) - r.y, mm = Math.min(d1, d2, d3, d4);
+        if (mm === d1) { r.x = zz.l - rad - 1; r.vx = Math.min(r.vx, 0); } else if (mm === d2) { r.x = zz.r + rad + 1; r.vx = Math.max(r.vx, 0); } else if (mm === d3) { r.y = zz.t - rad - 1; r.vy = Math.min(r.vy, 0); } else { r.y = zz.b + rad + 1; r.vy = Math.max(r.vy, 0); }
+        zz = inZone(r.x, r.y, rad);
+      }
+      if (zz) { burst(rsparks, r.x, r.y, 6, 80, r.c); dropGL(r); robots.splice(i, 1); if (r.el) revealEl(r.el); continue; }
+      if (rnd() < 0.12) addSpark(rsparks, r.x, r.y + 16 * r.s, (rnd() - 0.5) * 30 - r.vx * 0.05, 30 + rnd() * 40, 0.35, 'fx4');
     }
   }
   function pickExit(r) { var p = edgePoint(); r.tx = p.x < 0 ? -200 : p.x > W ? W + 200 : p.x; r.ty = p.y < 0 ? -200 : p.y > H ? H + 200 : p.y; }
@@ -327,7 +361,6 @@
       if (r.st === 'work' && r.el) {
         var rc = r.el.getBoundingClientRect(), q = Math.sin(Math.PI * Math.min(r.t / 0.75, 1));
         rx.strokeStyle = rgba(r.c, 0.5 * q); rx.lineWidth = 1.4; rx.beginPath(); rx.moveTo(r.x, r.y + 14 * r.s); rx.lineTo(rc.left + rc.width / 2, rc.top + Math.min(rc.height, 120) / 2); rx.stroke();
-        rx.strokeStyle = rgba(r.c, 0.6 * q); rx.strokeRect(rc.left, rc.top, rc.width, rc.height);
       }
     }
     for (i = 0; i < robots.length; i++) if (!robots[i].d3) drawRobot(rx, robots[i], now, lum);
@@ -340,7 +373,7 @@
 
 
   /* ---------- 3D: nanoboty z wzorcowego portfolio (three.js, zbudowane do jednego pliku nanoboty.js) ---------- */
-  var GL = null, walkers = [], maxGL = small ? 5 : 10;
+  var GL = null;
   function gl3count() { var n = 0; robots.forEach(function (r) { if (r.d3) n++; }); return n; }
   function dropGL(r) { r.dead = true; if (r.snd) { r.snd.stop(); r.snd = null; } if (r.d3 && GL) { GL.sc.remove(r.d3); try { r.d3.dispose && r.d3.dispose(); } catch (e) {} r.d3 = null; } }
   function glResize() {
@@ -361,12 +394,9 @@
       sc.add(new T.AmbientLight(0xffffff, 0.6));
       GL = { N: N, T: T, ren: ren, sc: sc, cam: cam, cv: cv };
       glResize();
-      var P = N.createPajak({ quality: small ? 'low' : undefined, shadow: false }); P.userData.kind = 'pajak'; P.userData.v = 38; P.userData.dir = 1; P.userData.x = W * 0.3;
-      sc.add(P); walkers.push(P);
-      if (!small) { var K = N.createNosiciel({ quality: undefined, shadow: false }); K.userData.kind = 'nosiciel'; K.userData.v = 26; K.userData.dir = -1; K.userData.x = W * 0.75; sc.add(K); walkers.push(K); }
-      walkers.forEach(function (w) { w.userData.t = rnd() * 6; w.setAction('move'); });
       if (window.Agent) Agent.init({ GL: GL, small: small, W: function () { return W; }, H: function () { return H; }, mouse: mouse,
-        introDone: function () { return introDone; }, onAssembled: function (x, y) { burst(rsparks, x, y, 50, 260, 'fx1'); } });
+        introDone: function () { return introDone; }, onAssembled: function (x, y) { burst(rsparks, x, y, 30, 220, 'fx1'); },
+        overlaps: function (l, t, r, b) { return rectHitsZone(l, t, r, b, ['nav', 'capt']); } });
       flyT = 5000; buildMiniKit();
     } catch (e) { GL = null; if (window.console) console.warn('WebGL niedostępny, zostają roboty 2D'); }
   }
@@ -376,21 +406,7 @@
     for (i = 0; i < robots.length; i++) {
       var r = robots[i]; if (!r.d3) continue;
       r.d3.position.set(r.x - W / 2, -(r.y - H / 2), 0);
-      if (r.mini) { r.d3.scale.setScalar(24 * r.s); r.d3.rotation.y += dts * 3; continue; }
-      var sc = 62 * r.s; r.d3.scale.setScalar(sc);
-      r.d3.rotation.set(Math.max(-0.5, Math.min(0.5, r.vy * 0.0007)), Math.max(-0.9, Math.min(0.9, r.vx * 0.0014)), Math.max(-0.5, Math.min(0.5, -r.vx * 0.0009)));
-      var act = r.st === 'work' ? 'work' : 'move'; if (r.act !== act) { r.act = act; r.d3.setAction(act); }
-      r.d3.update(dts);
-    }
-    for (i = 0; i < walkers.length; i++) {
-      var w = walkers[i], u = w.userData; u.t += dts; u.x += u.dir * u.v * dts;
-      if (u.x > W + 80) u.dir = -1; if (u.x < -80) u.dir = 1;
-      var cyc = u.t % 9, act2 = cyc > 6 ? 'work' : 'move'; if (u.dir * 0 === 0 && u.act !== act2) { u.act = act2; w.setAction(act2); }
-      if (act2 === 'move') u.x += 0; else u.x -= u.dir * u.v * dts; // w trakcie pracy stoi w miejscu
-      w.scale.setScalar(small ? 34 : 44);
-      w.position.set(u.x - W / 2, -(H / 2) + (small ? 24 : 30), 0);
-      w.rotation.set(0.25, u.dir > 0 ? Math.PI / 2 * 0.92 : -Math.PI / 2 * 0.92, 0);
-      w.update(dts);
+      r.d3.scale.setScalar(22 * r.s); r.d3.rotation.y += dts * 3;
     }
     if (window.Agent && Agent.ready) Agent.update(dt, now);
     stepFly(dts, dt); stepSwarm(dts, dt);
@@ -403,7 +419,7 @@
     var T = GL.T, core = new T.MeshBasicMaterial({ color: 0xbff8ff }), shell = new T.MeshStandardMaterial({ color: 0x24344f, metalness: 0.85, roughness: 0.28, emissive: 0x0a2a44, emissiveIntensity: 0.7 }), rim = new T.MeshBasicMaterial({ color: 0x3fd8ff });
     var gCore = new T.SphereGeometry(0.32, 14, 10), gPlate = new T.CylinderGeometry(0.3, 0.3, 0.1, 6), gRing = new T.TorusGeometry(0.62, 0.05, 6, 6), gCap = new T.CylinderGeometry(0.34, 0.34, 0.08, 6);
     var cv = document.createElement('canvas'); cv.width = cv.height = 64; var x = cv.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-    g.addColorStop(0, 'rgba(120,235,255,.95)'); g.addColorStop(0.3, 'rgba(60,170,255,.45)'); g.addColorStop(1, 'rgba(30,100,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    g.addColorStop(0, 'rgba(120,235,255,.6)'); g.addColorStop(0.3, 'rgba(60,170,255,.22)'); g.addColorStop(1, 'rgba(30,100,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
     var spr = new T.SpriteMaterial({ map: new T.CanvasTexture(cv), blending: T.AdditiveBlending, transparent: true, depthWrite: false });
     miniFactory = function () {
       var grp = new T.Group(), i, pv, pl;
@@ -411,13 +427,13 @@
       for (i = 0; i < 6; i++) { pv = new T.Group(); pv.rotation.y = i * Math.PI / 3; pl = new T.Mesh(gPlate, shell); pl.position.x = 0.56; pl.rotation.z = Math.PI / 2; pv.add(pl); grp.add(pv); }
       var top = new T.Mesh(gCap, shell); top.position.y = 0.5; var bot = new T.Mesh(gCap, shell); bot.position.y = -0.5; grp.add(top, bot);
       var ring = new T.Mesh(gRing, rim); ring.rotation.x = Math.PI / 2; grp.add(ring);
-      var sp = new T.Sprite(spr); sp.scale.set(3.4, 3.4, 1); grp.add(sp);
+      var sp = new T.Sprite(spr); sp.scale.set(2.3, 2.3, 1); grp.add(sp);
       grp.userData.spin = 1 + rnd() * 2; return grp;
     };
-    var n = small ? 10 : 26;
+    var n = small ? 5 : 10;
     for (var j = 0; j < n; j++) {
-      var m = miniFactory(); m.scale.setScalar(20 + rnd() * 14); m.visible = false; GL.sc.add(m);
-      swarm.push({ g: m, th: rnd() * TAU, w: (0.25 + rnd() * 0.5) * (rnd() < 0.5 ? 1 : -1), k: 0.8 + rnd() * 0.75, incl: (rnd() - 0.5) * 1.2, roll: (rnd() - 0.5) * 1.6 });
+      var m = miniFactory(); m.scale.setScalar(16 + rnd() * 8); m.visible = false; GL.sc.add(m);
+      swarm.push({ g: m, base: m.scale.x, k: 1, sx: 0, sy: 0, rad: 14, th: rnd() * TAU, w: (0.25 + rnd() * 0.5) * (rnd() < 0.5 ? 1 : -1), k: 0.8 + rnd() * 0.75, incl: (rnd() - 0.5) * 1.2, roll: (rnd() - 0.5) * 1.6 });
     }
   }
   var ev = null;
@@ -431,19 +447,19 @@
     if (!ev) ev = new GL.T.Euler();
     var vis = introDone, i, s, q = Math.floor(swarm.length * Math.max(0.4, Q));
     for (i = 0; i < swarm.length; i++) {
-      s = swarm[i]; s.g.visible = vis && i < q; if (!s.g.visible) continue;
+      s = swarm[i]; s.g.visible = vis; if (!vis) continue;
       s.th += s.w * dts; ev.set(s.incl, 0, s.roll);
       s.g.position.set(Math.cos(s.th) * swarmC.R * s.k, 0, Math.sin(s.th) * swarmC.R * s.k * 0.7).applyEuler(ev);
       s.g.position.x += swarmC.x - W / 2; s.g.position.y = -(swarmC.y - H / 2) + s.g.position.y; s.g.position.z *= 0.6;
       s.g.rotation.y += dts * s.g.userData.spin;
+      s.sx = s.g.position.x + W / 2; s.sy = H / 2 - s.g.position.y; s.rad = s.base * 0.9;
+      var inz = !!inZone(s.sx, s.sy, s.rad); s.k = inz ? 0 : Math.min(1, s.k + dts * 3); s.g.scale.setScalar(Math.max(0.001, s.base * s.k)); s.g.visible = s.k > 0.05;
     }
   }
   /* dźwięk przestrzenny: źródła idą za robotami */
   function sfx(n, x, y, v) { if (window.Snd && Snd.on) Snd.play(n, x, y, v); }
   function syncSounds() {
     var i, r, w;
-    for (i = 0; i < robots.length; i++) { r = robots[i]; if (r.d3 && !r.mini && !r.snd && !r.dead) { (function (rr) { rr.snd = Snd.loop('dron', function () { return rr.dead ? null : { x: rr.x, y: rr.y }; }, 0.3); })(r); } }
-    for (i = 0; i < walkers.length; i++) { w = walkers[i]; if (!w.userData.snd) { (function (ww) { ww.userData.snd = Snd.loop(ww.userData.kind === 'pajak' ? 'pajak' : 'gasienice', function () { return { x: ww.userData.x, y: H - 30 }; }, 0.22); })(w); } }
   }
   /* przelatujący w tle dron w jakości wysokiej (4K) */
   var fly = null, flyT = 1e9;
@@ -464,9 +480,18 @@
     fly.b.position.set(fly.x - W / 2, -(fly.y - H / 2), -260);
     fly.b.rotation.set(Math.max(-0.5, Math.min(0.5, vy * 0.0006)), Math.max(-1.1, Math.min(1.1, vx * 0.0012)), Math.max(-0.5, Math.min(0.5, -vx * 0.0008)));
     fly.b.update(dts);
+    var fz = !!inZone(fly.x, fly.y, 70); fly.k = fz ? 0 : Math.min(1, (fly.k == null ? 1 : fly.k) + dts * 3); fly.b.scale.setScalar(Math.max(0.01, 150 * fly.k)); fly.b.visible = fly.k > 0.05;
     if (q >= 1) { GL.sc.remove(fly.b); try { fly.b.dispose && fly.b.dispose(); } catch (e) {} if (fly.snd) fly.snd.stop(); fly = null; flyT = 9000 + rnd() * 8000; }
   }
 
+  window.__ents = function () {
+    var out = [], i, r, s, rd, a = window.Agent && Agent.screen;
+    for (i = 0; i < robots.length; i++) { r = robots[i], rd = (r.mini ? 22 : 28) * r.s; out.push({ k: r.mini ? 'mini-dostawca' : 'robot2d', l: r.x - rd, t: r.y - rd, r: r.x + rd, b: r.y + rd }); }
+    for (i = 0; i < swarm.length; i++) { s = swarm[i]; if (s.g.visible && s.k > 0.5) out.push({ k: 'mini-rój', l: s.sx - s.rad, t: s.sy - s.rad, r: s.sx + s.rad, b: s.sy + s.rad }); }
+    if (fly && fly.b.visible && fly.k > 0.5) out.push({ k: 'dron-4K', l: fly.x - 70, t: fly.y - 70, r: fly.x + 70, b: fly.y + 70 });
+    if (a && a.alpha > 0.1) out.push({ k: 'asystent', l: a.x - a.h * 0.28, t: a.y - a.h / 2, r: a.x + a.h * 0.28, b: a.y + a.h / 2 });
+    return out;
+  };
   /* ---------- film mózgu: leniwe ładowanie, pauza poza kadrem, reduced-motion = plakat ---------- */
   var vid = document.getElementById('mozg-video');
   if (vid) {
@@ -482,7 +507,7 @@
   }
 
   /* ---------- klik: dźwięk + błysk/fala/iskry/laser (za każdym razem inny efekt) ---------- */
-  var fxs = [], fxOrder = ['ring', 'flash', 'sparks', 'laser', 'scan', 'shock'], fxIdx = rnd() * 6 | 0, lastSnd = '', SND = ['hotspot', 'zatrzask', 'puls', 'przejscie', 'spawanie', 'przelot'];
+  var csparks = [], fxs = [], fxOrder = ['ring', 'flash', 'sparks', 'laser', 'scan', 'shock'], fxIdx = rnd() * 6 | 0, lastSnd = '', SND = ['hotspot', 'zatrzask', 'puls', 'przejscie', 'spawanie', 'przelot'];
   function clickFx(x, y, el, quiet) {
     var t = fxOrder[fxIdx % fxOrder.length]; fxIdx += 1 + (rnd() * 2 | 0);
     var col = COLS[rnd() * 3 | 0];
@@ -491,14 +516,14 @@
     if (reduce) return;
     if (t === 'ring') { fxs.push({ t: 'ring', x: x, y: y, l: 0, d: 0.8, c: col }); fxs.push({ t: 'ring', x: x, y: y, l: -0.15, d: 0.8, c: 'fx1' }); }
     else if (t === 'flash') fxs.push({ t: 'flash', x: x, y: y, l: 0, d: 0.5, c: col });
-    else if (t === 'sparks') { burst(rsparks, x, y, 34, 300, 'fx4'); burst(rsparks, x, y, 14, 200, col); fxs.push({ t: 'flash', x: x, y: y, l: 0, d: 0.25, c: 'fx4' }); }
-    else if (t === 'laser') { var p = edgePoint(); fxs.push({ t: 'laser', x1: p.x, y1: p.y, x: x, y: y, l: 0, d: 0.45, c: col }); burst(rsparks, x, y, 16, 220, col); }
+    else if (t === 'sparks') { burst(csparks, x, y, 34, 300, 'fx4'); burst(csparks, x, y, 14, 200, col); fxs.push({ t: 'flash', x: x, y: y, l: 0, d: 0.25, c: 'fx4' }); }
+    else if (t === 'laser') { var p = edgePoint(); fxs.push({ t: 'laser', x1: p.x, y1: p.y, x: x, y: y, l: 0, d: 0.45, c: col }); burst(csparks, x, y, 16, 220, col); }
     else if (t === 'scan') fxs.push({ t: 'scan', y: y, l: 0, d: 0.7, c: col });
     else { fxs.push({ t: 'ring', x: x, y: y, l: 0, d: 0.6, c: col }); var tg = el && el.closest ? (el.closest('.card, .panel') || el) : null; if (tg && tg.classList) { tg.classList.add('shake'); setTimeout(function () { tg.classList.remove('shake'); }, 400); } }
     if (fxs.length > 24) fxs.splice(0, fxs.length - 24);
   }
   function drawClickFx(dt, lum) {
-    var dts = dt * 0.001; rx.globalCompositeOperation = dark ? 'lighter' : 'source-over'; rx.lineCap = 'round';
+    var dts = dt * 0.001; cx2.clearRect(0, 0, W, H); if (!fxs.length && !csparks.length) return; var rx = cx2; rx.globalCompositeOperation = dark ? 'lighter' : 'source-over'; rx.lineCap = 'round';
     for (var i = fxs.length - 1; i >= 0; i--) {
       var f = fxs[i]; f.l += dts; if (f.l < 0) continue; var q = f.l / f.d; if (q >= 1) { fxs.splice(i, 1); continue; }
       if (f.t === 'ring') { rx.strokeStyle = rgba(f.c, (1 - q) * 0.9 * lum); rx.lineWidth = 1 + 4 * (1 - q); rx.beginPath(); rx.arc(f.x, f.y, 8 + q * 190, 0, TAU); rx.stroke(); }
@@ -506,7 +531,7 @@
       else if (f.t === 'laser') { rx.strokeStyle = rgba(f.c, (1 - q) * 0.25 * lum); rx.lineWidth = 8; rx.beginPath(); rx.moveTo(f.x1, f.y1); rx.lineTo(f.x, f.y); rx.stroke(); rx.strokeStyle = rgba(f.c, (1 - q) * 0.95 * lum); rx.lineWidth = 2; rx.stroke(); }
       else if (f.t === 'scan') { var yy = f.y + (q - 0.5) * H * 1.2; var g2 = rx.createLinearGradient(0, yy - 60, 0, yy + 4); g2.addColorStop(0, rgba(f.c, 0)); g2.addColorStop(1, rgba(f.c, (1 - q) * 0.5 * lum)); rx.fillStyle = g2; rx.fillRect(0, yy - 60, W, 64); rx.fillStyle = rgba(f.c, (1 - q) * lum); rx.fillRect(0, yy, W, 2); }
     }
-    rx.globalCompositeOperation = 'source-over';
+    stepSparks(csparks, rx, dt, lum); rx.globalCompositeOperation = 'source-over';
   }
   addEventListener('click', function (e) {
     var el = e.target && e.target.closest && e.target.closest('a, button, .card, .panel, .chips li, .timeline li, .badge, .agent-img, .logo, .theme, .hero-art');
@@ -519,7 +544,7 @@
   var PHRASES = ['whoami', 'reklama --wizualna --eventy', 'wykończenia --pod-klucz', 'ai --narzędzia --wyceny', 'git push --uczę-się'];
   function startTyping() {
     if (typedStarted) return; typedStarted = true;
-    var h1 = document.getElementById('h-hero'), walker = document.createTreeWalker(h1, NodeFilter.SHOW_TEXT), items = [], n;
+    var h1 = document.getElementById('h-hero'); h1.style.minHeight = h1.offsetHeight + 'px'; var walker = document.createTreeWalker(h1, NodeFilter.SHOW_TEXT), items = [], n;
     while ((n = walker.nextNode())) { items.push({ n: n, t: n.nodeValue }); }
     var full = h1.textContent; h1.setAttribute('aria-label', full);
     items.forEach(function (it) { it.n.nodeValue = ''; });
@@ -552,11 +577,11 @@
     return;
   }
   var io = new IntersectionObserver(function (ws) {
-    ws.forEach(function (w) { if (w.isIntersecting) { queue.push(w.target); io.unobserve(w.target); } });
+    ws.forEach(function (w) { if (w.isIntersecting) { w.target.__q = performance.now(); queue.push(w.target); io.unobserve(w.target); (function (t) { setTimeout(function () { t.classList.add('in'); }, 2000); })(w.target); } });
   }, { threshold: 0.1 });
   els.forEach(function (e) { io.observe(e); });
-  // zabezpieczenie: gdyby coś poszło nie tak, treść i tak się pokaże
-  setTimeout(function () { if (!window.__ok) els.forEach(function (e) { e.classList.add('in'); }); }, 9000);
+  // zabezpieczenie: gdyby pętla nie ruszyła, ramki i tak dostaną poświatę (treść jest widoczna zawsze)
+  setTimeout(function () { if (!window.__ok) els.forEach(function (e) { e.classList.add('in'); }); }, 4000);
 
   /* ---------- intro: deszcz tokenów w 3D ---------- */
   var intro = document.getElementById('intro'), introEl = document.getElementById('introtxt'), bar = document.getElementById('introbar'), skipBtn = document.getElementById('skip');
@@ -597,10 +622,10 @@
     if (introEnded) return; introEnded = true;
     if (fast) intro.style.transitionDuration = '.3s';
     intro.classList.add('out'); root.classList.remove('intro');
-    introDone = true; lastSpawn = performance.now(); if (window.Agent) Agent.begin();
+    introDone = true; lastSpawn = performance.now(); if (window.Agent) Agent.begin(); startTyping();
     setTimeout(function () { intro.style.display = 'none'; }, fast ? 350 : 850);
     // pierwsza fala robotów: tłok od krawędzi
-    for (var i = 0; i < Math.floor(5 * Q + 2); i++) spawnRobot(null, true);
+    if (!small) for (var i = 0; i < 2; i++) spawnRobot(null, true);
   }
   if (!introOn) { introDone = true; intro.style.display = 'none'; introEnded = true; }
   else {
