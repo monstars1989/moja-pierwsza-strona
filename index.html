@@ -24,6 +24,8 @@
 <body>
 <a class="skip" href="#tresc">Przejdź do treści</a>
 
+<div id="bg" aria-hidden="true"><video id="bgv" muted loop playsinline preload="auto" tabindex="-1"></video></div>
+<canvas id="smoke" aria-hidden="true"></canvas>
 <canvas id="fx" aria-hidden="true"></canvas>
 <canvas id="rb" aria-hidden="true"></canvas>
 <canvas id="fxc" aria-hidden="true"></canvas>
@@ -62,7 +64,7 @@
 
   <section class="hero" id="start" aria-labelledby="h-hero">
     <div class="wrap hero-grid">
-      <div class="hero-text reveal" id="hero-text">
+      <div class="hero-text" id="hero-text">
         <p class="term mono"><span class="prompt">patryk@portfolio:~$</span> <span id="typed">whoami</span><span class="caret" aria-hidden="true"></span></p>
         <p class="eyebrow mono">Budowlanka · Wykończenia · AI</p>
         <h1 id="h-hero">Cześć, jestem <span class="nobr"><span class="grad glitch" data-t="Patryk">Patryk</span>.</span></h1>
@@ -72,26 +74,19 @@
           <a class="btn ghost" href="#kontakt">Kontakt</a>
         </div>
       </div>
-      <div class="hero-art reveal">
+      <div class="hero-art">
         <img class="agent-img" src="assets/asystent.webp" width="720" height="858" alt="Asystent AI: biała humanoidalna postać ze świecącymi, cyjanowymi liniami">
       </div>
     </div>
   </section>
 
-  <section id="mozg" class="brain" aria-label="Animacja: mózg AI otoczony rojem mini-dronów">
-    <div class="brain-wrap reveal">
-      <video id="mozg-video" muted loop playsinline preload="none" poster="assets/wideo/mozg-poster-800.webp" aria-hidden="true" tabindex="-1"></video>
-      <p class="brain-cap mono">// Mózg AI i jego mini-drony</p>
-    </div>
-  </section>
-
   <section id="o-mnie" aria-labelledby="h-o">
     <div class="wrap narrow">
-      <div class="reveal">
+      <div >
         <p class="eyebrow mono">// O mnie</p>
         <h2 id="h-o">Praktyk z budowy, który uczy się programować</h2>
       </div>
-      <div class="panel reveal" data-file="o-mnie.md">
+      <div class="panel" data-file="o-mnie.md">
         <p>Znam pracę od strony ekipy i klienta: wykończenia pod klucz, wcześniej reklama wizualna i eventy, gdzie liczy się termin, detal i to, żeby wszystko zagrało na czas.</p>
         <p>Dziś łączę to doświadczenie z AI. Nie dla samej technologii, tylko po to, żeby szef firmy remontowej mniej siedział nad papierami, a więcej nad swoją robotą.</p>
       </div>
@@ -100,22 +95,22 @@
 
   <section id="zajecia" class="alt" aria-labelledby="h-z">
     <div class="wrap">
-      <div class="reveal">
+      <div >
         <p class="eyebrow mono">// Czym się zajmuję</p>
         <h2 id="h-z">Trzy światy, jedno podejście</h2>
       </div>
       <div class="cards">
-        <article class="card reveal" data-file="budowlanka.md">
+        <article class="card" data-file="budowlanka.md">
           <div class="ico" aria-hidden="true">🏗️</div>
           <h3>Budowlanka i wykończenia</h3>
           <p>Wykończenia pod klucz: wiem, ile naprawdę kosztuje czas i bałagan w dokumentach.</p>
         </article>
-        <article class="card reveal" data-file="narzędzia-ai.md">
+        <article class="card" data-file="narzędzia-ai.md">
           <div class="ico" aria-hidden="true">🤖</div>
           <h3>Narzędzia z AI</h3>
           <p>Buduję narzędzia, które oddają szefom firm remontowych czas tracony na wyceny i papiery.</p>
         </article>
-        <article class="card reveal" data-file="weryfikacja.md">
+        <article class="card" data-file="weryfikacja.md">
           <div class="ico" aria-hidden="true">✅</div>
           <h3>Weryfikacja i bezpieczeństwo</h3>
           <p>Sprawdzam pracę agentów AI. Gdy czegoś nie wiadomo, ma paść „nie wiem”, a nie zgadywanie.</p>
@@ -126,22 +121,22 @@
 
   <section id="sciezka" aria-labelledby="h-s">
     <div class="wrap narrow">
-      <div class="reveal">
+      <div >
         <p class="eyebrow mono">// Ścieżka</p>
         <h2 id="h-s">Skąd przychodzę i dokąd idę</h2>
       </div>
       <ol class="timeline">
-        <li class="reveal">
+        <li >
           <span class="dot" aria-hidden="true"></span>
           <h3>Reklama wizualna i eventy</h3>
           <p>Praca z detalem, terminami i klientem, w której efekt widać od razu.</p>
         </li>
-        <li class="reveal">
+        <li >
           <span class="dot" aria-hidden="true"></span>
           <h3>Budowlanka i wykończenia pod klucz</h3>
           <p>Prowadzenie remontów od początku do końca, z wyceną, ekipą i dokumentami.</p>
         </li>
-        <li class="reveal now">
+        <li class="now">
           <span class="dot" aria-hidden="true"></span>
           <h3>AI w służbie firm remontowych <small class="mono">teraz</small></h3>
           <p>Łączę doświadczenie z budowy z AI i uczę się budować własne narzędzia.</p>
@@ -152,43 +147,43 @@
 
   <section id="nauka" class="alt" aria-labelledby="h-n">
     <div class="wrap">
-      <div class="reveal">
+      <div >
         <p class="eyebrow mono">// Czego się uczę</p>
         <h2 id="h-n">Kurs AI Master Mentoring, 2026</h2>
         <p class="sub">Uczę się na praktyce, od podstaw. Oto obszary, nad którymi pracuję.</p>
       </div>
       <ul class="chips mono">
-        <li class="reveal">Praca z Claude na własnym komputerze</li>
-        <li class="reveal">Git i GitHub</li>
-        <li class="reveal">Bezpieczna praca z AI: hasła, 2FA, zero kluczy w kodzie</li>
-        <li class="reveal">Terminal</li>
-        <li class="reveal">Czytanie kodu</li>
-        <li class="reveal">Testy</li>
-        <li class="reveal">Jak działa internet</li>
-        <li class="reveal">Weryfikacja pracy agentów AI</li>
+        <li >Praca z Claude na własnym komputerze</li>
+        <li >Git i GitHub</li>
+        <li >Bezpieczna praca z AI: hasła, 2FA, zero kluczy w kodzie</li>
+        <li >Terminal</li>
+        <li >Czytanie kodu</li>
+        <li >Testy</li>
+        <li >Jak działa internet</li>
+        <li >Weryfikacja pracy agentów AI</li>
       </ul>
     </div>
   </section>
 
   <section id="projekty" aria-labelledby="h-p">
     <div class="wrap">
-      <div class="reveal">
+      <div >
         <p class="eyebrow mono">// Projekty</p>
         <h2 id="h-p">Nad czym pracuję</h2>
         <p class="sub">Uczciwie: jestem na początku drogi, więc pokazuję to, co faktycznie istnieje.</p>
       </div>
       <div class="cards">
-        <article class="card reveal" data-file="narzędzie-do-wycen.md">
+        <article class="card" data-file="narzędzie-do-wycen.md">
           <span class="badge mono">W budowie</span>
           <h3>Narzędzie do wycen i papierów</h3>
           <p>Narzędzie z AI, które ma odciążyć szefa firmy remontowej z wycen i papierów. Szczegóły na razie zostają po stronie firmy.</p>
         </article>
-        <article class="card reveal" data-file="ta-strona.html">
+        <article class="card" data-file="ta-strona.html">
           <span class="badge ok mono">Gotowe</span>
           <h3>Ta strona</h3>
           <p>Czysty HTML, CSS i JavaScript rysujący na canvasie. Bez frameworków, bez śledzenia, otwiera się dwuklikiem.</p>
         </article>
-        <article class="card reveal" data-file="wkrótce.txt">
+        <article class="card" data-file="wkrótce.txt">
           <span class="badge muted mono">Wkrótce</span>
           <h3>Kolejne projekty</h3>
           <p>Gdy powstanie coś, co warto pokazać, pojawi się tutaj.</p>
@@ -199,7 +194,7 @@
 
   <section id="kontakt" class="alt" aria-labelledby="h-k">
     <div class="wrap narrow center">
-      <div class="reveal">
+      <div >
         <p class="eyebrow mono">// Kontakt</p>
         <h2 id="h-k">Zajrzyj na mój GitHub</h2>
         <p class="sub">Tam znajdziesz moje repozytoria i aktualne postępy.</p>

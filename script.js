@@ -53,6 +53,7 @@
   }, { passive: true });
 
   /* ---------- mózg 3D ---------- */
+  var NET = false; // sieć neuronów na canvasie wyłączona (nie dubluje filmu mózgu w tle)
   var nodes = [], edges = [], pulses = [], ang = 0;
   (function buildBrain() {
     var N = 150, i, j;
@@ -98,7 +99,8 @@
     bx.clearRect(0, 0, W, H);
     bx.globalCompositeOperation = dark ? 'lighter' : 'source-over';
     var lum = (dark ? 1 : 0.75) * (W > 900 ? 1 : 0.55);
-    // --- mózg ---
+    // --- mózg (sieć neuronów wyłączona: tło to film mózgu) ---
+    if (NET) {
     if (!still) ang += t * 0.00018;
     var S = Math.min(W * (W > 900 ? 0.30 : 0.5), H * 0.46), cx = W * (W > 900 ? 0.7 : 0.5) + (mouse.x - 0.5) * 30, cy = H * 0.5 + (mouse.y - 0.5) * 24;
     var ca = Math.cos(ang), sa = Math.sin(ang), tilt = 0.28, ct = Math.cos(tilt), st = Math.sin(tilt);
@@ -136,6 +138,7 @@
         bx.fillStyle = rgba(p.c, 0.18 * lum); bx.beginPath(); bx.arc(px, py, 7, 0, TAU); bx.fill();
         bx.fillStyle = rgba(p.c, 0.95 * lum); bx.beginPath(); bx.arc(px, py, 2.2, 0, TAU); bx.fill();
       }
+    }
     }
     // --- spadające znaki ---
     bx.font = '12px ui-monospace, Consolas, monospace';
@@ -186,8 +189,8 @@
   }
 
   /* ---------- roboty (opływowe, zaokrąglone) ---------- */
-  var robots = [], rsparks = [], queue = [], introDone = false, lastSpawn = 0, hot = 0;
-  var maxDeliver = small ? 3 : 4, maxAmbient = 3;
+  var robots = [], rsparks = [], introDone = false, lastSpawn = 0, hot = 0;
+  var maxAmbient = 3;
   var COLS = ['fx1', 'fx2', 'fx3'];
   var maxAmbient2 = small ? 2 : 3;
 
@@ -214,13 +217,13 @@
     var dl = r.x - (z.l - rad), dr = (z.r + rad) - r.x, dtp = r.y - (z.t - rad), db = (z.b + rad) - r.y, m = Math.min(dl, dr, dtp, db), f = 2600 * dts;
     if (m === dl) r.vx -= f; else if (m === dr) r.vx += f; else if (m === dtp) r.vy -= f; else r.vy += f;
   }
-  // wolny punkt przy bloku (poza strefami zakazanymi), do którego robot dowozi ramkę
+  // wolny punkt przy bloku (poza strefami zakazanymi), do którego robot dowozi element
   function freeSpot(el) {
-    var rc = el.getBoundingClientRect(), cx = rc.left + rc.width / 2, c = [[rc.left - 20, rc.top - 20], [rc.right + 20, rc.top - 20], [cx, rc.top - 26], [rc.left - 20, rc.bottom + 20], [rc.right + 20, rc.bottom + 20], [cx, rc.bottom + 26], [rc.left - 24, rc.top + rc.height / 2], [rc.right + 24, rc.top + rc.height / 2]], i;
-    for (i = 0; i < c.length; i++) if (c[i][0] > 16 && c[i][0] < W - 16 && c[i][1] > 20 && c[i][1] < H - 16 && !inZone(c[i][0], c[i][1], 26)) return { x: c[i][0], y: c[i][1] };
+    var rc = el.getBoundingClientRect(), cx = rc.left + rc.width / 2, cy = rc.top + rc.height / 2, o = 38;
+    var c = [[rc.left - o, rc.top - o], [rc.right + o, rc.top - o], [cx, rc.top - o], [rc.left - o, cy], [rc.right + o, cy], [rc.left - o, rc.bottom + o], [rc.right + o, rc.bottom + o], [cx, rc.bottom + o]], i;
+    for (i = 0; i < c.length; i++) if (c[i][0] > 16 && c[i][0] < W - 16 && c[i][1] > 70 && c[i][1] < H - 16 && !inZone(c[i][0], c[i][1], 24)) return { x: c[i][0], y: c[i][1] };
     return null;
   }
-
   function edgePoint() {
     var s = rnd() * 4 | 0, m = 60;
     if (s === 0) return { x: rnd() * W, y: -m };
@@ -228,40 +231,61 @@
     if (s === 2) return { x: -m, y: rnd() * H };
     return { x: W + m, y: rnd() * H };
   }
-  function spawnRobot(el, ambient) {
-    var p = edgePoint(), r = {
-      x: p.x, y: p.y, vx: 0, vy: 0, s: ambient ? 0.55 + rnd() * 0.35 : 0.85 + rnd() * 0.45,
-      c: COLS[rnd() * 3 | 0], el: el || null, st: ambient ? 'idle' : 'in', t: 0, ph: rnd() * TAU,
-      tx: rnd() * W, ty: rnd() * H, amb: !!ambient, carry: !ambient, face: 0
-    };
-    if (!ambient) { r.spot = freeSpot(el); if (!r.spot) return null; r.spotT = 0; }
-    var tg = target(r); r.vx = (tg.x - r.x) * 0.5 + (rnd() - 0.5) * 120; r.vy = (tg.y - r.y) * 0.5 + (rnd() - 0.5) * 120;
-    if (GL && !ambient && miniFactory) { r.d3 = miniFactory(); r.mini = true; GL.sc.add(r.d3); }
-    robots.push(r); return r;
+  function spawnRobot(el, ambient) { // ambient = małe roboty 2D w tle
+    var p = edgePoint(), r = { x: p.x, y: p.y, vx: 0, vy: 0, s: 0.55 + rnd() * 0.3, c: COLS[rnd() * 3 | 0], el: null, st: 'idle', t: 0, ph: rnd() * TAU, tx: rnd() * W, ty: rnd() * H, amb: true, carry: false };
+    r.vx = (r.tx - r.x) * 0.3; r.vy = (r.ty - r.y) * 0.3; robots.push(r); return r;
   }
   function inView(rc) { return rc.bottom > 40 && rc.top < H - 10 && rc.right > 0 && rc.left < W; }
-  function target(r) {
-    if (r.amb || !r.el) return { x: r.tx, y: r.ty };
-    return r.spot || { x: r.x, y: r.y };
+  function target(r) { return { x: r.tx, y: r.ty }; }
+
+  /* ---------- składanie przy przewijaniu: postęp elementu zależy od jego pozycji na ekranie, nie od czasu ---------- */
+  var pieces = [], PSEL = '.eyebrow, h2, .sub, .panel, .panel p, .card, .timeline li, .chips li, #kontakt .btn', maxCarry = small ? 3 : 6, piecesOn = false;
+  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  function initPieces() {
+    var sel = PSEL.split(', ').map(function (x) { return x.indexOf('#') === 0 ? x : 'main section:not(.hero) ' + x; }).join(', ');
+    document.querySelectorAll(sel).forEach(function (el) {
+      el.classList.add('piece');
+      pieces.push({ el: el, p: 1, st: '', ty: 0, robot: null, E: edgePoint(), X: edgePoint(), spot: null, spotT: -9, glow: false, big: el.matches('.panel, .card, h2, .panel p, .sub, .timeline li, .btn'), noSpot: false });
+    });
+    root.classList.add('pieces'); piecesOn = true;
   }
-  function revealEl(el) {
-    if (el.classList.contains('in')) return;
-    el.classList.add('in');
+  function updatePieces(now) {
+    if (!piecesOn) return;
+    var i, pc, rc, p, st, top;
+    for (i = 0; i < pieces.length; i++) { pc = pieces[i]; pc.rc = pc.el.getBoundingClientRect(); }
+    for (i = 0; i < pieces.length; i++) {
+      pc = pieces[i]; rc = pc.rc; top = rc.top - pc.ty; // pozycja bez przesunięcia wynikającego z animacji
+      if (top + rc.height < -60) p = 1; else if (top > H * 1.04) p = 0; else p = clamp01((H * 0.98 - top) / (H * 0.38));
+      pc.p = p; st = p >= 1 ? 'done' : p <= 0 ? 'hide' : 'build';
+      pc.ty = st === 'done' ? 0 : st === 'hide' ? 40 : (1 - p) * 40;
+      if (st !== pc.st) { pc.el.dataset.st = st; pc.st = st; }
+      if (st === 'build') pc.el.style.setProperty('--p', p.toFixed(3));
+      if (p >= 0.75 && !pc.glow) { pc.glow = true; pc.el.classList.remove('glow'); void pc.el.offsetWidth; pc.el.classList.add('glow'); }
+      else if (p < 0.4 && pc.glow) { pc.glow = false; pc.el.classList.remove('glow'); }
+      // robot-nosiciel: tylko gdy element jest w pasie składania i widoczny
+      if (!pc.robot && pc.big && st === 'build' && p < 0.5 && introDone && !pc.noSpot && inView(rc) && carriers() < maxCarry) {
+        pc.spot = freeSpot(pc.el); pc.spotT = 0;
+        if (!pc.spot) pc.noSpot = true; else spawnCarrier(pc);
+      }
+      if (st !== 'build') pc.noSpot = false;
+    }
   }
-  function dispatch(now) {
-    if (!introDone || !queue.length) return;
-    if (now - lastSpawn < 130) return;
-    var active = 0; robots.forEach(function (r) { if (!r.amb) active++; });
-    if (active >= maxDeliver) { flushOld(now); return; }
-    queue.sort(function (a, b) { return a.getBoundingClientRect().top - b.getBoundingClientRect().top; });
-    var el = queue.shift();
-    if (!inView(el.getBoundingClientRect()) || !GL || !miniFactory || !spawnRobot(el, false)) { el.classList.add('in'); return; }
-    lastSpawn = now;
+  function carriers() { var n = 0; for (var i = 0; i < robots.length; i++) if (robots[i].piece) n++; return n; }
+  function spawnCarrier(pc) {
+    var r = { x: pc.E.x, y: pc.E.y, vx: 0, vy: 0, s: 0.9 + rnd() * 0.3, c: COLS[rnd() * 3 | 0], el: pc.el, piece: pc, st: 'carry', t: 0, ph: rnd() * TAU, tx: 0, ty: 0, amb: false, carry: true };
+    r.vx = (pc.spot.x - r.x) * 0.4; r.vy = (pc.spot.y - r.y) * 0.4;
+    if (GL && miniFactory) { r.d3 = miniFactory(); r.mini = true; r.crate = makeCrate(); r.d3.add(r.crate); GL.sc.add(r.d3); }
+    pc.robot = r; robots.push(r); return r;
+  }
+  function makeCrate() { // paczka z elementem (siatka), znika w chwili wkładania
+    var T = GL.T, g = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(1.3, 0.9, 1.3)), new T.LineBasicMaterial({ color: 0x7defff, transparent: true, opacity: 0.9 }));
+    g.position.y = -1.25; return g;
+  }
+  function releaseCarrier(r, remove) {
+    if (r.piece) { r.piece.robot = null; }
+    if (remove) { r.dead = true; }
   }
 
-  function flushOld(now) { // bezpiecznik: ramka nigdy nie czeka dłużej niż ok. 2 s
-    for (var i = queue.length - 1; i >= 0; i--) if (queue[i].__q && now - queue[i].__q > 1800) { queue[i].classList.add('in'); queue.splice(i, 1); }
-  }
   function pill(c, x, y, w, h) { // zaokrąglony prostokąt / kapsuła
     var r = Math.min(w, h) / 2;
     c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
@@ -312,42 +336,39 @@
 
   function stepRobots(t, now) {
     var dts = t * 0.001, i; refreshZones(now);
-    // ambient: utrzymuj tłok
+    updatePieces(now);
     var amb = 0; robots.forEach(function (r) { if (r.amb) amb++; });
     if (introDone && !small && amb < maxAmbient && rnd() < 0.02) spawnRobot(null, true);
     for (i = robots.length - 1; i >= 0; i--) {
-      var r = robots[i], tg = target(r), dx = tg.x - r.x, dy = tg.y - r.y, d = Math.hypot(dx, dy);
+      var r = robots[i], rad = r.mini ? 22 * r.s : 28 * r.s, pc = r.piece, tg, dx, dy;
       r.t += dts;
-      if (r.st === 'in') {
-        var k = 14, damp = 3.2; // sprężyna z lekkim przeregulowaniem
-        r.vx += (dx * k - r.vx * damp) * dts; r.vy += (dy * k - r.vy * damp) * dts;
-        var rcv = r.el.getBoundingClientRect(); if (r.t - r.spotT > 0.25) { r.spotT = r.t; var ns = freeSpot(r.el); if (ns) r.spot = ns; }
-        if (!inView(rcv) && r.t > 0.4) { revealEl(r.el); r.st = 'out'; r.carry = false; pickExit(r); }
-        else if ((d < 24 && Math.hypot(r.vx, r.vy) < 260) || r.t > 1.4) { r.st = 'work'; r.t = 0; r.carry = false; sfx('spawanie', r.x, r.y); revealEl(r.el); sfx('zatrzask', r.x, r.y); }
-      } else if (r.st === 'work') {
-        r.vx += (dx * 20 - r.vx * 5) * dts; r.vy += (dy * 20 - r.vy * 5) * dts;
-        if (rnd() < 0.5) addSpark(rsparks, r.x + (rnd() - 0.5) * 30, r.y + 8, (rnd() - 0.5) * 80, 20 + rnd() * 50, 0.5, 'fx4');
-        if (r.t > 0.5) { r.st = 'out'; pickExit(r); }
-      } else if (r.st === 'out') {
-        var ex = r.tx - r.x, ey = r.ty - r.y, ed = Math.hypot(ex, ey) || 1;
-        r.vx += (ex / ed) * 900 * dts; r.vy += (ey / ed) * 900 * dts;
-        if (r.x < -90 || r.x > W + 90 || r.y < -90 || r.y > H + 90) { dropGL(r); robots.splice(i, 1); continue; }
-      } else { // idle: krąży po ekranie
-        if (d < 40 || r.t > 5) { r.tx = rnd() * W; r.ty = rnd() * H; r.t = 0; }
+      if (pc) {
+        var p = pc.p;
+        if (pc.st !== 'build' || r.dead) { dropGL(r); if (pc.robot === r) pc.robot = null; robots.splice(i, 1); continue; }
+        if (r.t - pc.spotT > 0.25) { pc.spotT = r.t; var ns = freeSpot(pc.el); if (ns) pc.spot = ns; }
+        var S = pc.spot || { x: r.x, y: r.y };
+        if (p < 0.55) { var u = p / 0.55; u = 1 - (1 - u) * (1 - u); tg = { x: pc.E.x + (S.x - pc.E.x) * u, y: pc.E.y + (S.y - pc.E.y) * u }; if (r.st !== 'carry') r.st = 'carry'; }
+        else if (p < 0.8) { tg = S; if (r.st !== 'work') { r.st = 'work'; r.carry = false; if (r.crate) r.crate.visible = false; sfx('zatrzask', r.x, r.y); } }
+        else { var w = (p - 0.8) / 0.2; tg = { x: S.x + (pc.X.x - S.x) * w, y: S.y + (pc.X.y - S.y) * w }; if (r.st !== 'leave') { r.st = 'leave'; sfx('spawanie', r.x, r.y); } }
+        dx = tg.x - r.x; dy = tg.y - r.y;
+        r.vx += (dx * 16 - r.vx * 4.2) * dts; r.vy += (dy * 16 - r.vy * 4.2) * dts;
+        if (r.st === 'work' && rnd() < 0.5) addSpark(rsparks, r.x + (rnd() - 0.5) * 24, r.y + 8, (rnd() - 0.5) * 80, 20 + rnd() * 50, 0.5, 'fx4');
+      } else { // ambient: krąży po ekranie
+        dx = r.tx - r.x; dy = r.ty - r.y;
+        if (Math.hypot(dx, dy) < 40 || r.t > 5) { r.tx = rnd() * W; r.ty = rnd() * H; r.t = 0; }
         r.vx += (dx * 1.2 - r.vx * 1.4) * dts; r.vy += (dy * 1.2 - r.vy * 1.4) * dts;
       }
-      var rad = r.mini ? 22 * r.s : 28 * r.s;
       repel(r, rad, dts);
       r.x += r.vx * dts; r.y += r.vy * dts;
       var zz = inZone(r.x, r.y, rad);
-      if (zz && r.st === 'out') { burst(rsparks, r.x, r.y, 6, 80, r.c); dropGL(r); robots.splice(i, 1); continue; }
       for (var it = 0; zz && it < 5; it++) { // twarda blokada: nie wchodzimy w blok tekstu (kilka przejść przy sąsiednich blokach)
         var d1 = r.x - (zz.l - rad), d2 = (zz.r + rad) - r.x, d3 = r.y - (zz.t - rad), d4 = (zz.b + rad) - r.y, mm = Math.min(d1, d2, d3, d4);
         if (mm === d1) { r.x = zz.l - rad - 1; r.vx = Math.min(r.vx, 0); } else if (mm === d2) { r.x = zz.r + rad + 1; r.vx = Math.max(r.vx, 0); } else if (mm === d3) { r.y = zz.t - rad - 1; r.vy = Math.min(r.vy, 0); } else { r.y = zz.b + rad + 1; r.vy = Math.max(r.vy, 0); }
         zz = inZone(r.x, r.y, rad);
       }
-      if (zz) { burst(rsparks, r.x, r.y, 6, 80, r.c); dropGL(r); robots.splice(i, 1); if (r.el) revealEl(r.el); continue; }
-      if (rnd() < 0.12) addSpark(rsparks, r.x, r.y + 16 * r.s, (rnd() - 0.5) * 30 - r.vx * 0.05, 30 + rnd() * 40, 0.35, 'fx4');
+      if (zz) { burst(rsparks, r.x, r.y, 6, 80, r.c); dropGL(r); if (pc && pc.robot === r) pc.robot = null; robots.splice(i, 1); continue; }
+      if (pc && pc.st === 'build' && pc.p > 0.8 && (r.x < -80 || r.x > W + 80 || r.y < -80 || r.y > H + 80)) { dropGL(r); pc.robot = null; robots.splice(i, 1); continue; }
+      if (rnd() < 0.1) addSpark(rsparks, r.x, r.y + 16 * r.s, (rnd() - 0.5) * 30 - r.vx * 0.05, 30 + rnd() * 40, 0.35, 'fx4');
     }
   }
   function pickExit(r) { var p = edgePoint(); r.tx = p.x < 0 ? -200 : p.x > W ? W + 200 : p.x; r.ty = p.y < 0 ? -200 : p.y > H ? H + 200 : p.y; }
@@ -355,13 +376,12 @@
     rx.clearRect(0, 0, W, H);
     var lum = dark ? 1 : 0.8;
     rx.globalCompositeOperation = 'source-over';
-    // wiązki montażowe
+    // hologram elementu w trakcie składania + wiązka robota
     for (var i = 0; i < robots.length; i++) {
-      var r = robots[i];
-      if (r.st === 'work' && r.el) {
-        var rc = r.el.getBoundingClientRect(), q = Math.sin(Math.PI * Math.min(r.t / 0.75, 1));
-        rx.strokeStyle = rgba(r.c, 0.5 * q); rx.lineWidth = 1.4; rx.beginPath(); rx.moveTo(r.x, r.y + 14 * r.s); rx.lineTo(rc.left + rc.width / 2, rc.top + Math.min(rc.height, 120) / 2); rx.stroke();
-      }
+      var r = robots[i], pc = r.piece; if (!pc || !pc.rc) continue;
+      var rc = pc.rc, a = Math.sin(Math.PI * clamp01(pc.p)) * 0.9;
+      rx.setLineDash([6, 5]); rx.strokeStyle = rgba(r.c, a * 0.8 * lum); rx.lineWidth = 1.2; rx.strokeRect(rc.left, rc.top, rc.width, rc.height); rx.setLineDash([]);
+      if (r.st === 'work') { rx.strokeStyle = rgba(r.c, 0.6 * lum); rx.lineWidth = 1.4; rx.beginPath(); rx.moveTo(r.x, r.y + 12 * r.s); rx.lineTo(rc.left + rc.width / 2, rc.top + Math.min(rc.height, 60) / 2); rx.stroke(); }
     }
     for (i = 0; i < robots.length; i++) if (!robots[i].d3) drawRobot(rx, robots[i], now, lum);
     rx.shadowBlur = 0;
@@ -439,9 +459,7 @@
   var ev = null;
   function stepSwarm(dts, dt) {
     if (!swarm.length) return;
-    var tx, ty, tR, vr = vid ? vid.getBoundingClientRect() : null;
-    if (vr && vr.bottom > 0 && vr.top < H) { tx = vr.left + vr.width * 0.62; ty = vr.top + vr.height * 0.46; tR = Math.min(vr.height, vr.width * 0.5) * 0.42; }
-    else { tx = W * (W > 900 ? 0.7 : 0.5); ty = H * 0.5; tR = Math.min(W * (W > 900 ? 0.3 : 0.5), H * 0.46) * 0.95; }
+    var bc = brainCenter(), tx = bc.x, ty = bc.y, tR = bc.R;
     if (!swarmC.init) { swarmC.x = tx; swarmC.y = ty; swarmC.R = tR; swarmC.init = true; }
     var f = Math.min(1, dts * 2.5); swarmC.x += (tx - swarmC.x) * f; swarmC.y += (ty - swarmC.y) * f; swarmC.R += (tR - swarmC.R) * f;
     if (!ev) ev = new GL.T.Euler();
@@ -492,18 +510,57 @@
     if (a && a.alpha > 0.1) out.push({ k: 'asystent', l: a.x - a.h * 0.28, t: a.y - a.h / 2, r: a.x + a.h * 0.28, b: a.y + a.h / 2 });
     return out;
   };
-  /* ---------- film mózgu: leniwe ładowanie, pauza poza kadrem, reduced-motion = plakat ---------- */
-  var vid = document.getElementById('mozg-video');
-  if (vid) {
-    if (!small && innerWidth >= 800) vid.poster = 'assets/wideo/mozg-poster-1600.webp';
-    if (!reduce && 'IntersectionObserver' in window) {
-      new IntersectionObserver(function (es) {
-        es.forEach(function (e) {
-          if (e.isIntersecting) { if (!vid.getAttribute('src')) vid.src = (small || innerWidth < 800) ? 'assets/wideo/mozg-720.mp4' : 'assets/wideo/mozg-1080.mp4'; var pr = vid.play(); if (pr && pr.catch) pr.catch(function () {}); }
-          else if (vid.pause) vid.pause();
-        });
-      }, { rootMargin: '150px' }).observe(vid);
-    }
+  /* ---------- tło całej strony: film mózgu (komputer), plakat (telefon i reduced-motion) ---------- */
+  var bgEl = document.getElementById('bg'), bgv = document.getElementById('bgv');
+  if (bgEl && !small && innerWidth >= 800) bgEl.style.backgroundImage = 'url(assets/wideo/mozg-poster-1600.webp)';
+  function startBgVideo() {
+    if (reduce || small || innerWidth < 800 || !bgv || bgv.getAttribute('src')) return;
+    bgv.addEventListener('playing', function () { bgEl.classList.add('vid'); });
+    bgv.src = 'assets/wideo/mozg-1080.mp4'; var pr = bgv.play(); if (pr && pr.catch) pr.catch(function () {});
+  }
+  document.addEventListener('visibilitychange', function () { if (!bgv || !bgv.getAttribute('src')) return; if (document.hidden) bgv.pause(); else { var pr = bgv.play(); if (pr && pr.catch) pr.catch(function () {}); } });
+  // środek mózgu w kadrze tła (object-fit: cover, object-position 62% 50%), do orbit mini-dronów
+  function brainCenter() {
+    var vw = 3840 / 1638, sc = Math.max(W / vw, H), dw = sc * vw, dh = sc;
+    return { x: (W - dw) * 0.62 + dw * 0.62, y: (H - dh) * 0.5 + dh * 0.46, R: dh * 0.3 };
+  }
+
+  /* ---------- dym / mgła: fbm w WebGL, mała rozdzielczość, reaguje na przewijanie ---------- */
+  var smoke = document.getElementById('smoke'), sg = null, smU = {}, smS = 0, smT = 0, smLastY = 0, smFrame = 0;
+  function initSmoke() {
+    if (reduce || !smoke) return;
+    try { sg = smoke.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false }); } catch (e) { sg = null; }
+    if (!sg) { smoke.style.display = 'none'; return; }
+    var oct = small ? 3 : 5;
+    var vs = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+    var fs = 'precision mediump float;uniform vec2 r;uniform float t,s,l;'
+      + 'float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}'
+      + 'float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}'
+      + 'float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<' + oct + ';i++){v+=a*n(p);p=p*2.02+vec2(1.7,9.2);a*=.5;}return v;}'
+      + 'void main(){vec2 uv=gl_FragCoord.xy/r;vec2 q=uv*vec2(r.x/r.y,1.)*1.5;q.y-=s*.0009;q+=vec2(t*.025,t*.012);'
+      + 'float a=fbm(q+fbm(q*.8+t*.03));a=smoothstep(.38,.9,a);'
+      + 'vec3 c=mix(vec3(.08,.28,.7),vec3(.4,.75,1.),a);float al=a*(.30-.12*l);'
+      + 'gl_FragColor=vec4(c*al,al);}';
+    function sh(type, src) { var o = sg.createShader(type); sg.shaderSource(o, src); sg.compileShader(o); return o; }
+    var pr = sg.createProgram(); sg.attachShader(pr, sh(sg.VERTEX_SHADER, vs)); sg.attachShader(pr, sh(sg.FRAGMENT_SHADER, fs)); sg.linkProgram(pr);
+    if (!sg.getProgramParameter(pr, sg.LINK_STATUS)) { sg = null; smoke.style.display = 'none'; return; }
+    sg.useProgram(pr);
+    var bf = sg.createBuffer(); sg.bindBuffer(sg.ARRAY_BUFFER, bf); sg.bufferData(sg.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), sg.STATIC_DRAW);
+    var loc = sg.getAttribLocation(pr, 'p'); sg.enableVertexAttribArray(loc); sg.vertexAttribPointer(loc, 2, sg.FLOAT, false, 0, 0);
+    smU = { r: sg.getUniformLocation(pr, 'r'), t: sg.getUniformLocation(pr, 't'), s: sg.getUniformLocation(pr, 's'), l: sg.getUniformLocation(pr, 'l') };
+    smokeResize();
+  }
+  function smokeResize() {
+    if (!sg) return; var k = small ? 0.2 : 0.32;
+    smoke.width = Math.max(64, Math.round(W * k)); smoke.height = Math.max(64, Math.round(H * k)); sg.viewport(0, 0, smoke.width, smoke.height);
+  }
+  function stepSmoke(dt) {
+    if (!sg) return; if (small && (++smFrame & 1)) return;
+    var sy = window.scrollY || 0, v = Math.abs(sy - smLastY); smLastY = sy;
+    smS += (sy - smS) * 0.08; smT += dt * 0.001 * (1 + Math.min(v, 60) * 0.06);
+    sg.clearColor(0, 0, 0, 0); sg.clear(sg.COLOR_BUFFER_BIT);
+    sg.uniform2f(smU.r, smoke.width, smoke.height); sg.uniform1f(smU.t, smT); sg.uniform1f(smU.s, smS); sg.uniform1f(smU.l, dark ? 0 : 1);
+    sg.drawArrays(sg.TRIANGLE_STRIP, 0, 4);
   }
 
   /* ---------- klik: dźwięk + błysk/fala/iskry/laser (za każdym razem inny efekt) ---------- */
@@ -568,20 +625,15 @@
     typeP();
   }
 
-  /* ---------- obserwator sekcji ---------- */
-  var els = document.querySelectorAll('.reveal');
+  /* ---------- start składania: wersja statyczna (reduced-motion) albo przewijana ---------- */
   if (reduce || !('IntersectionObserver' in window)) {
-    els.forEach(function (e) { e.classList.add('in'); });
     document.getElementById('typed').textContent = 'whoami';
     drawBG(0, true);
     return;
   }
-  var io = new IntersectionObserver(function (ws) {
-    ws.forEach(function (w) { if (w.isIntersecting) { w.target.__q = performance.now(); queue.push(w.target); io.unobserve(w.target); (function (t) { setTimeout(function () { t.classList.add('in'); }, 2000); })(w.target); } });
-  }, { threshold: 0.1 });
-  els.forEach(function (e) { io.observe(e); });
-  // zabezpieczenie: gdyby pętla nie ruszyła, ramki i tak dostaną poświatę (treść jest widoczna zawsze)
-  setTimeout(function () { if (!window.__ok) els.forEach(function (e) { e.classList.add('in'); }); }, 4000);
+  initPieces();
+  // zabezpieczenie: gdyby pętla nie ruszyła, wszystko jest od razu złożone
+  setTimeout(function () { if (!window.__ok) root.classList.remove('pieces'); }, 4000);
 
   /* ---------- intro: deszcz tokenów w 3D ---------- */
   var intro = document.getElementById('intro'), introEl = document.getElementById('introtxt'), bar = document.getElementById('introbar'), skipBtn = document.getElementById('skip');
@@ -621,6 +673,7 @@
   function endIntro(fast) {
     if (introEnded) return; introEnded = true;
     if (fast) intro.style.transitionDuration = '.3s';
+    startBgVideo();
     intro.classList.add('out'); root.classList.remove('intro');
     introDone = true; lastSpawn = performance.now(); if (window.Agent) Agent.begin(); startTyping();
     setTimeout(function () { intro.style.display = 'none'; }, fast ? 350 : 850);
@@ -645,12 +698,14 @@
     window.__ok = true;
     if (!introEnded) drawIntro(dt);
     drawBG(dt, false);
-    dispatch(now);
     stepRobots(dt, now);
     stepGL(dt, now);
+    stepSmoke(dt);
     if (window.Snd) Snd.tick();
     drawRobots(dt, now);
   }
+  initSmoke();
+  addEventListener('resize', function () { setTimeout(smokeResize, 160); });
   (function loadNano() {
     var sc = document.createElement('script'); sc.src = 'nanoboty.js'; sc.async = true;
     sc.onload = initGL; sc.onerror = function () {}; document.head.appendChild(sc);

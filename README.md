@@ -39,3 +39,8 @@ Praca z kursu AI Master Mentoring (2026), rozwijana z Claude.
 - Dźwięk startuje dopiero po kliknięciu „Włącz dźwięk” (wymóg przeglądarek); przycisk „Wycisz” jest zawsze widoczny. To dźwięk przestrzenny 3D (HRTF), najlepiej w słuchawkach, nie Dolby Atmos.
 - Narrator: nagrane pliki mp3 w `assets/glos/` (lista sekcja → tekst → plik w `agent.js`), zapasowo syntezator przeglądarki.
 - Układ warstw: roboty, drony i efekty latają pod treścią i omijają bloki tekstu; treść jest widoczna od razu.
+
+## Tło i składanie
+
+- Tło całej strony to film mózgu (1080p na komputerze, plakat na telefonie i przy „ogranicz ruch”), przyciemniony warstwą gradientu; nad nim lekki dym (shader w WebGL, reaguje na przewijanie).
+- Strona składa się w trakcie przewijania: postęp każdego elementu zależy od pozycji na ekranie, a roboty-nosiciele wnoszą go na miejsce; przewijanie w górę cofa. Element jest gotowy, zanim dojedzie do ok. 60% wysokości ekranu.
