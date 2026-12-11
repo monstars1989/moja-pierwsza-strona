@@ -30,19 +30,19 @@
 #swiat-jasny h1, #swiat-jasny h2, #swiat-jasny h3 { font-family: var(--j-serif); font-weight: 700; letter-spacing: -.01em; color: var(--j-ink); }
 #swiat-jasny h1 { font-size: clamp(2.9rem, 7.4vw, 5.6rem); line-height: 1; margin: 0 0 22px; }
 #swiat-jasny h2 { font-size: clamp(2rem, 4.6vw, 3.1rem); line-height: 1.08; margin: 0 0 16px; }
-#swiat-jasny h3 { font-size: 1.5rem; line-height: 1.15; margin: 0 0 8px; }
+#swiat-jasny h3 { font-size: clamp(1.2rem, 1.6vw, 1.4rem); line-height: 1.18; margin: 0 0 8px; overflow-wrap: anywhere; hyphens: auto; }
 #swiat-jasny em { font-style: normal; color: var(--j-coral); }
 #swiat-jasny p { margin: 0 0 14px; }
 #swiat-jasny .ic { width: 20px; height: 20px; stroke-width: 1.4; vertical-align: -4px; margin-right: 8px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
-#swiat-jasny .ic.big { width: 36px; height: 36px; margin: 0 0 12px; color: var(--j-coral); stroke-width: 1.2; }
+#swiat-jasny .ic.big { width: 32px; height: 32px; margin: 0 0 10px; color: var(--j-coral); stroke-width: 1.2; }
 .j-skip { display: none; }
 
 /* układ: sekcje to stacje w drodze; panele ze szkła mlecznego */
-.j-sec { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; gap: 22px; padding: 110px 40px 80px 150px; }
-.j-sec:nth-of-type(even) { align-items: flex-end; padding-left: 150px; padding-right: 8vw; }
-.j-sec:nth-of-type(odd) { align-items: flex-start; padding-left: max(150px, 8vw); }
+.j-sec { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; gap: 20px; padding: 96px 40px 64px 200px; }
+.j-sec:nth-of-type(even) { align-items: flex-end; padding-right: 6vw; }
+.j-sec:nth-of-type(odd) { align-items: flex-start; padding-left: max(200px, 9vw); }
 .j-panel, .j-card { background: var(--j-paper); -webkit-backdrop-filter: blur(16px) saturate(1.25); backdrop-filter: blur(16px) saturate(1.25); border: 1px solid rgba(255, 255, 255, .75); box-shadow: 0 30px 80px rgba(60, 20, 40, .28), inset 0 1px 0 rgba(255, 255, 255, .8); }
-.j-panel { width: min(640px, 100%); border-radius: 30px; padding: 38px 42px; }
+.j-panel { width: min(640px, 100%); border-radius: 30px; padding: 34px 40px; }
 .j-hero .j-panel { width: min(720px, 100%); }
 .j-kicker { font-family: var(--j-sans); text-transform: uppercase; letter-spacing: .18em; font-size: .78rem; font-weight: 600; color: var(--j-teal); margin: 0 0 12px; }
 .j-lead { font-size: 1.2rem; color: #3d2d35; }
@@ -50,8 +50,8 @@
 .j-btn { display: inline-block; padding: 13px 26px; border-radius: 999px; background: var(--j-ink); color: #fff6ec; text-decoration: none; font-weight: 600; letter-spacing: .02em; border: 1px solid var(--j-ink); transition: transform .3s cubic-bezier(.22, 1, .36, 1), box-shadow .3s; box-shadow: 0 10px 26px rgba(42, 29, 38, .3); }
 .j-btn:hover { transform: translateY(-2px); box-shadow: 0 16px 34px rgba(42, 29, 38, .38); }
 .j-btn.ghost { background: transparent; color: var(--j-ink); box-shadow: none; }
-.j-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px; width: min(900px, 100%); }
-.j-card { border-radius: 26px; padding: 26px 26px 22px; transition: transform .4s cubic-bezier(.22, 1, .36, 1); }
+.j-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 16px; width: min(960px, 100%); }
+.j-card { min-width: 0; overflow-wrap: anywhere; hyphens: auto; border-radius: 26px; padding: 22px 22px 20px; transition: transform .4s cubic-bezier(.22, 1, .36, 1); }
 .j-card:hover { transform: translateY(-6px); }
 .j-card p { color: #4a3842; margin: 0; }
 .j-badge { display: inline-block; font-size: .72rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #7a3d00; border: 1px solid rgba(122, 61, 0, .4); border-radius: 999px; padding: 2px 12px; margin-bottom: 10px; }
@@ -83,6 +83,8 @@
 @media (max-width: 800px) {
   .j-sec, .j-sec:nth-of-type(even), .j-sec:nth-of-type(odd) { padding: 88px 14px 96px; align-items: stretch; min-height: 100vh; }
   .j-panel { padding: 26px 24px; border-radius: 24px; }
+  .j-cards { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 12px; padding: 4px 2px 14px; margin: 0 -14px; padding-inline: 14px; width: auto; -webkit-overflow-scrolling: touch; }
+  .j-card { flex: 0 0 82%; scroll-snap-align: center; }
   #swiat-jasny h1 { font-size: clamp(2.5rem, 12vw, 3.6rem); }
   .j-rail { left: 10px; right: 10px; top: auto; bottom: 10px; transform: none; flex-direction: row; justify-content: center; }
   .j-rail ol { flex-direction: row; padding: 6px 8px; gap: 2px; }

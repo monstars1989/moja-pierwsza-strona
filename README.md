@@ -38,6 +38,15 @@ Podmiana muzyki: `assets/muzyka/utwor.mp3` (+ `intro.mp3`), potem `python narzed
 
 Kawały Agenta (kliknij w postać w ciemnym), wpisz „kawa”.
 
+## Zdjęcie plaży w tle laguny (jasny)
+
+W scenie jest przygotowana płaszczyzna na zdjęcie (render) plaży/laguny, z parallaxem, wtapiana w wodę i mgłę, wczytywana leniwie wg poziomu jakości. Bez plików widać placeholder (odległy brzeg o zachodzie).
+
+- Format: panorama **2,4 : 1**, JPG lub WEBP (jakość 82–88, sRGB), bez ramki i tekstu.
+- Rozdzielczości: `plaza-1080` = 1920×800, `plaza-1440` = 2560×1067, `plaza-4k` = 3840×1600 (ta sama kompozycja).
+- Horyzont: dokładnie na **55% wysokości od góry**. Niebo zachodu nad horyzontem, poniżej płytka turkusowa woda i w oddali brzeg z palmami; bez bliskiego piasku (piasek i palmy z przodu są w scenie 3D). Lewa i prawa krawędź wtapiają się w mgłę, dolna w wodę.
+- Gdzie: wrzuć pliki do `assets/plaza/` i uruchom `python narzedzia/plaza-do-base64.py` (powstają `plaza-*.js` i `manifest.js`; base64, bo WebGL nie wczyta obrazów z `file://`). Poziom niski/średni ładuje 1080, wysoki 1440, ultra 4k.
+
 ## Poziomy jakości (config.js)
 
 Poziom wybiera się automatycznie z rozdzielczości fizycznej ekranu (`screen × dpr`), GPU (nazwa renderera), rdzeni i pamięci; gdy fps spada, jakość obniża się dynamicznie (najpierw rozdzielczość renderu, potem poziom).

@@ -395,6 +395,7 @@
   }
   // przy składaniu sekcji: fala uderzeniowa, spawanie iskrami, błysk, glitch nagłówka, skan laserem
   function assembleFx(pc) {
+    if (!dark) return; // jasny: spokojny ruch, bez fal, iskier i skanów
     var rc = pc.rc || pc.el.getBoundingClientRect(); if (!inView(rc)) return;
     var cx = rc.left + rc.width / 2, cy = rc.top + rc.height / 2, c = rnd() < 0.5 ? 0 : 1;
     addRing(cx, cy, c, Math.min(260, rc.width * 0.6), 0.8);
@@ -431,7 +432,7 @@
   function loadZachod() {
     if (zachodLoading || reduce || !window.Nano) return; zachodLoading = true;
     function sc(src, cb) { var e = document.createElement('script'); e.src = src; e.onload = cb; e.onerror = function () { if (window.Zachod) Zachod.fail = true; }; document.head.appendChild(e); }
-    sc('assets/wyspa-tex.js', function () { sc('zachod.js', function () { Zachod.init({ N: window.Nano, canvas: isle3, small: small, W: W, H: H, dpr: GLDPR, msaa: CFG.msaa, post: CFG.post }); }); });
+    sc('assets/wyspa-tex.js', function () { sc('zachod.js', function () { Zachod.init({ N: window.Nano, canvas: isle3, small: small, W: W, H: H, dpr: GLDPR, msaa: CFG.msaa, post: CFG.post, photoSize: CFG.photo }); }); });
   }
   window.__loadZachod = loadZachod;
   /* ---------- jasny: postęp trasy z przewijania i podświetlenie stacji w menu ---------- */

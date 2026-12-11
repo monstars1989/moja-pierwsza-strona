@@ -48,6 +48,7 @@
     P.carriers = s ? 3 : 6;
     P.agentParticles = Math.round((s ? 1100 : 2800) * (P.tier === 'ultra' ? 1.4 : 1));
     // film tła (ciemny): 1080p lub 1440p wg wysokości ekranu w pikselach fizycznych; telefon: plakat
+    P.photo = P.tier === 'ultra' ? '4k' : P.tier === 'wysoki' ? '1440' : '1080'; // zdjęcie plaży w tle laguny (assets/plaza)
     P.video = t.video === 'auto' ? (Math.min(screen.width, screen.height) * dpr > 1300 || phys > 2700 ? '1440' : '1080') : t.video;
   }
   P.downgrade = function () { var i = order.indexOf(P.tier); if (i > 0) { P.tier = order[i - 1]; apply(); return true; } return false; };
