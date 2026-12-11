@@ -26,7 +26,9 @@
     'Programista bez kawy jest jak pętla bez warunku wyjścia. Nikt nie wie, co zrobi, ale na pewno będzie to trwało długo.',
     'Majster mówi: zrobione na oko, równo jak stół. Poziomica milczy z szacunku.',
     'Dlaczego agent AI poszedł do terapeuty? Bo za dużo halucynował. Potem nauczył się mówić: nie wiem. I od razu mu lepiej.',
-    'W informatyce są dwa trudne problemy: nazywanie rzeczy, unieważnianie pamięci podręcznej i błędy o jeden.'
+    'W informatyce są dwa trudne problemy: nazywanie rzeczy, unieważnianie pamięci podręcznej i błędy o jeden.',
+    'Klient dzwoni do ekipy: potrzebuję tego na wczoraj. Majster na to: spokojnie, wczoraj akurat mieliśmy wolny termin.',
+    'Majster ogłasza: jeszcze tylko fugi i kończymy. A po przerwie śniadaniowej okazuje się, że jeszcze tylko listwy, parapety i jedna drobna poprawka.'
   ];
   var JOKES = ZARTY.map(function (t, i) { return { id: 'zart-' + (i + 1), tekst: t, plik: 'assets/glos/zart-' + (i < 9 ? '0' : '') + (i + 1) + '.mp3', zart: true }; });
   var lastJoke = -1, jokeT = 40 + Math.random() * 20, lastScrollT = 0;
@@ -231,6 +233,7 @@
     applyBone('neck', 0, 0, 0); applyBone('head', P.hx, 0, 0);
   }
   A.dance = function () { if (!built || !started || ap < 0.9 || dance.on) return false; dance.on = true; dance.t = 0; dance.spin = 0; dance.spinR = 0; dance.P = {}; return true; };
+  A.ap = function () { return ap; }; A.dbg = function () { return { ap: ap, aT: cur.aT, a: cur.a, k: cur.k, h: cur.h, x: cur.x, y: cur.y, built: built, started: started }; };
   A.dancing = function () { return dance.on; };
   A.hit = function (x, y) { // kliknięcie w postać: nowy kawał i taniec
     var s = A.screen; if (!s || ap < 0.8 || x < s.x - s.h * 0.28 || x > s.x + s.h * 0.28 || y < s.y - s.h / 2 || y > s.y + s.h / 2) return false;

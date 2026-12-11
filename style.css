@@ -297,7 +297,8 @@ html:not(.intro) #intro { display: none !important; }
   --fx1: 0, 140, 150; --fx2: 214, 50, 36; --fx3: 50, 140, 60; --fx4: 238, 160, 20;
 }
 :root[data-motyw="jasny"] #bg, :root[data-motyw="jasny"] #smoke { display: none; }
-#isle { display: none; }
+#isle, #isle3 { display: none; }
+:root[data-motyw="jasny"] #isle3 { display: block; position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; background: linear-gradient(#4fa9e6, #d6eefa 48%, #e8d3a0 70%, #d9b97e); }
 :root[data-motyw="jasny"] #isle { display: block; position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
 /* menu: drewniane, powieszone na linach tabliczki */
 :root[data-motyw="jasny"] .top { background: transparent; border: 0; box-shadow: none; backdrop-filter: none; pointer-events: none; }
@@ -349,3 +350,12 @@ html:not(.intro) #intro { display: none !important; }
 :root[data-motyw="jasny"] .term, :root[data-motyw="jasny"] .term .prompt { color: #3b2410; }
 :root[data-motyw="jasny"] .term .prompt { color: #c7321f; }
 :root[data-motyw="jasny"] .caret { background: #2c7a31; }
+
+/* jasny: czytelność tekstu na realistycznej scenie (półprzezroczyste panele z rozmyciem, mocny kontrast) */
+:root[data-motyw="jasny"] .hero-text, :root[data-motyw="jasny"] main section:not(.hero) .wrap > div:not([class]):first-of-type, :root[data-motyw="jasny"] .timeline li {
+  background: rgba(255, 249, 232, .72); -webkit-backdrop-filter: blur(12px) saturate(1.15); backdrop-filter: blur(12px) saturate(1.15); border-radius: 18px; padding: 14px 20px; box-shadow: 0 8px 28px rgba(60,40,10,.18);
+}
+:root[data-motyw="jasny"] .hero-text { padding: 22px 26px; margin-left: -26px; }
+:root[data-motyw="jasny"] .grad { background: linear-gradient(90deg, #03474f, #8f1d0e); -webkit-background-clip: text; background-clip: text; filter: none; text-shadow: none; }
+:root[data-motyw="jasny"] h1 { text-shadow: none; }
+:root[data-motyw="jasny"] .lead { color: #2b2012; }

@@ -59,3 +59,19 @@ Praca z kursu AI Master Mentoring (2026), rozwijana z Claude.
 - Tryb jasny to osobna skórka „tropikalna wyspa”: scena rysowana w kodzie (niebo, woda, piasek, skały z jaskinią, palmy), krabie rave zamiast dronów, drewniane menu, piaskowe panele, dźwięki fal, mew i stukot krabów (syntezowane). Przełączenie to fala ze środka ekranu (View Transitions).
 - Na starcie: deszcz znaków 3× gęstszy i kurtyna dymu, która się rozsuwa.
 - Lektor i kawały przez Web Audio (wzmocnienie + limiter, mocniejszy ducking muzyki). Pliki w `assets/glos/`, build: `python narzedzia/glos-do-base64.py`.
+
+## Tryb jasny: realistyczna wyspa 3D (three.js)
+
+Scena w `wyspa.js` jest ładowana dopiero po przełączeniu na jasny (z teksturami z `assets/wyspa-tex.js`, osadzonymi jako data URI, bo WebGL nie wczyta obrazów z `file://`). Niebo to `Sky` (fizyczne rozpraszanie) z PMREM do oświetlenia, woda to `Water` z płycizną i pianą, kraby i palmy są proceduralne (PBR, wiatr w shaderze), do tego cienie, ACES, delikatny bloom i głębia ostrości (wyłączone na telefonie).
+
+### Licencje i źródła zasobów
+
+| Zasób | Źródło | Licencja | Autor |
+|---|---|---|---|
+| Tekstury piasku (Coast Sand 01) | Poly Haven | CC0 | Rob Tuytel |
+| Tekstury skał (Rock Boulder Cracked) | Poly Haven | CC0 | Dario Barresi (przetwarzanie), Dimitrios Savva (fotografie) |
+| Mapa normalnych wody (`waternormals`) | przykłady three.js (r169) | MIT | autorzy three.js |
+| three.js (w tym Sky, Water, EffectComposer, BokehPass, UnrealBloomPass, GLTFLoader) | threejs.org | MIT | autorzy three.js |
+| Nanoboty 3D, kule, kraby, palmy, skały | własne, generowane w kodzie | – | – |
+
+Modele i obrazy robotów w marginesach i `pomocnik` pochodzą z pakietu przygotowanego dla tej strony.
