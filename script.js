@@ -39,6 +39,7 @@
   function resize() {
     W = innerWidth; H = innerHeight;
     sizeCanvas(bgc, bx); sizeCanvas(rbc, rx); sizeCanvas(inc, ix);
+    if (typeof glResize === 'function') glResize();
     if (reduce && window.__bgReady) drawBG(0, true);
   }
   var rt; addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(resize, 120); });
@@ -202,6 +203,10 @@
       tx: rnd() * W, ty: rnd() * H, amb: !!ambient, carry: !ambient, face: 0
     };
     var tg = target(r); r.vx = (tg.x - r.x) * 0.5 + (rnd() - 0.5) * 120; r.vy = (tg.y - r.y) * 0.5 + (rnd() - 0.5) * 120;
+    if (GL && !ambient && gl3count() < maxGL) {
+      r.d3 = GL.N.createDron({ light: false, shadow: false, hover: 0, quality: small ? 'low' : undefined });
+      GL.sc.add(r.d3);
+    }
     robots.push(r); return r;
   }
   function inView(rc) { return rc.bottom > 40 && rc.top < H - 10 && rc.right > 0 && rc.left < W; }
@@ -301,7 +306,7 @@
       } else if (r.st === 'out') {
         var ex = r.tx - r.x, ey = r.ty - r.y, ed = Math.hypot(ex, ey) || 1;
         r.vx += (ex / ed) * 900 * dts; r.vy += (ey / ed) * 900 * dts;
-        if (r.x < -90 || r.x > W + 90 || r.y < -90 || r.y > H + 90) { robots.splice(i, 1); continue; }
+        if (r.x < -90 || r.x > W + 90 || r.y < -90 || r.y > H + 90) { dropGL(r); robots.splice(i, 1); continue; }
       } else { // idle: krąży po ekranie
         if (d < 40 || r.t > 5) { r.tx = rnd() * W; r.ty = rnd() * H; r.t = 0; }
         r.vx += (dx * 1.2 - r.vx * 1.4) * dts; r.vy += (dy * 1.2 - r.vy * 1.4) * dts;
@@ -324,11 +329,64 @@
         rx.strokeStyle = rgba(r.c, 0.6 * q); rx.strokeRect(rc.left, rc.top, rc.width, rc.height);
       }
     }
-    for (i = 0; i < robots.length; i++) drawRobot(rx, robots[i], now, lum);
+    for (i = 0; i < robots.length; i++) if (!robots[i].d3) drawRobot(rx, robots[i], now, lum);
     rx.shadowBlur = 0;
     rx.globalCompositeOperation = dark ? 'lighter' : 'source-over';
     stepSparks(rsparks, rx, t, lum);
     rx.globalCompositeOperation = 'source-over';
+  }
+
+
+  /* ---------- 3D: nanoboty z wzorcowego portfolio (three.js, zbudowane do jednego pliku nanoboty.js) ---------- */
+  var GL = null, walkers = [], maxGL = small ? 5 : 10;
+  function gl3count() { var n = 0; robots.forEach(function (r) { if (r.d3) n++; }); return n; }
+  function dropGL(r) { if (r.d3 && GL) { GL.sc.remove(r.d3); try { r.d3.dispose && r.d3.dispose(); } catch (e) {} r.d3 = null; } }
+  function glResize() {
+    if (!GL) return;
+    GL.ren.setPixelRatio(DPR); GL.ren.setSize(W, H, false);
+    GL.cam.aspect = W / H; GL.cam.position.z = (H / 2) / Math.tan(15 * Math.PI / 180); GL.cam.updateProjectionMatrix();
+  }
+  function initGL() {
+    if (reduce || !window.Nano || GL) return;
+    try {
+      var N = window.Nano, T = N.THREE, cv = document.createElement('canvas');
+      cv.id = 'gl'; cv.setAttribute('aria-hidden', 'true'); document.body.insertBefore(cv, rbc);
+      var ren = new T.WebGLRenderer({ canvas: cv, alpha: true, antialias: !small, powerPreference: 'high-performance' });
+      ren.setClearColor(0x000000, 0);
+      var sc = new T.Scene(), cam = new T.PerspectiveCamera(30, W / H, 10, 5000);
+      sc.environment = N.studioEnvironment(ren, small ? 'low' : 'high');
+      var dl = new T.DirectionalLight(0xffffff, 2.2); dl.position.set(-300, 400, 500); sc.add(dl);
+      sc.add(new T.AmbientLight(0xffffff, 0.6));
+      GL = { N: N, T: T, ren: ren, sc: sc, cam: cam, cv: cv };
+      glResize();
+      var P = N.createPajak({ quality: small ? 'low' : undefined, shadow: false }); P.userData.kind = 'pajak'; P.userData.v = 38; P.userData.dir = 1; P.userData.x = W * 0.3;
+      sc.add(P); walkers.push(P);
+      if (!small) { var K = N.createNosiciel({ quality: undefined, shadow: false }); K.userData.kind = 'nosiciel'; K.userData.v = 26; K.userData.dir = -1; K.userData.x = W * 0.75; sc.add(K); walkers.push(K); }
+      walkers.forEach(function (w) { w.userData.t = rnd() * 6; w.setAction('move'); });
+    } catch (e) { GL = null; if (window.console) console.warn('WebGL niedostępny, zostają roboty 2D'); }
+  }
+  function stepGL(dt, now) {
+    if (!GL) return;
+    var dts = dt * 0.001, i;
+    for (i = 0; i < robots.length; i++) {
+      var r = robots[i]; if (!r.d3) continue;
+      r.d3.position.set(r.x - W / 2, -(r.y - H / 2), 0);
+      var sc = 62 * r.s; r.d3.scale.setScalar(sc);
+      r.d3.rotation.set(Math.max(-0.5, Math.min(0.5, r.vy * 0.0007)), Math.max(-0.9, Math.min(0.9, r.vx * 0.0014)), Math.max(-0.5, Math.min(0.5, -r.vx * 0.0009)));
+      var act = r.st === 'work' ? 'work' : 'move'; if (r.act !== act) { r.act = act; r.d3.setAction(act); }
+      r.d3.update(dts);
+    }
+    for (i = 0; i < walkers.length; i++) {
+      var w = walkers[i], u = w.userData; u.t += dts; u.x += u.dir * u.v * dts;
+      if (u.x > W + 80) u.dir = -1; if (u.x < -80) u.dir = 1;
+      var cyc = u.t % 9, act2 = cyc > 6 ? 'work' : 'move'; if (u.dir * 0 === 0 && u.act !== act2) { u.act = act2; w.setAction(act2); }
+      if (act2 === 'move') u.x += 0; else u.x -= u.dir * u.v * dts; // w trakcie pracy stoi w miejscu
+      w.scale.setScalar(small ? 34 : 44);
+      w.position.set(u.x - W / 2, -(H / 2) + (small ? 24 : 30), 0);
+      w.rotation.set(0.25, u.dir > 0 ? Math.PI / 2 * 0.92 : -Math.PI / 2 * 0.92, 0);
+      w.update(dts);
+    }
+    GL.ren.render(GL.sc, GL.cam);
   }
 
   /* ---------- efekt pisania w hero ---------- */
@@ -439,8 +497,13 @@
     drawBG(dt, false);
     dispatch(now);
     stepRobots(dt, now);
+    stepGL(dt, now);
     drawRobots(dt, now);
   }
+  (function loadNano() {
+    var sc = document.createElement('script'); sc.src = 'nanoboty.js'; sc.async = true;
+    sc.onload = initGL; sc.onerror = function () {}; document.head.appendChild(sc);
+  })();
   function start() { if (running) return; running = true; last = performance.now(); requestAnimationFrame(frame); }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) start(); });
   start();

@@ -10,17 +10,20 @@ Pobierz repozytorium i kliknij dwa razy `index.html` – otworzy się w przeglą
 
 - `index.html` – treść i struktura (sekcje: start, o mnie, czym się zajmuję, ścieżka, nauka, projekty, kontakt)
 - `style.css` – wygląd, motyw jasny i ciemny, układ na telefon
-- `script.js` – przełącznik motywu i subtelne animacje przy przewijaniu
+- `script.js` – intro, tło (mózg 3D, lasery, pył), roboty, animacje i przełącznik motywu
+- `nanoboty.js` – modele 3D nanobotów (dron, nosiciel, pająk) z biblioteką three.js zapakowane w jeden plik (działa po dwukliku, bez serwera)
 
 ## Efekty
 
 - intro z deszczem tokenów w 3D (przycisk „Pomiń intro”, klawisz Esc),
-- małe roboty rysowane w kodzie (canvas) dowożą i „montują” sekcje strony, także przy przewijaniu,
+- roboty (3D drony oraz małe roboty rysowane na canvasie) dowożą i „montują” sekcje strony, także przy przewijaniu,
 - w tle obracany mózg 3D (sieć neuronów z pulsami), pył, iskry, lasery i spadające znaki,
 - neonowe okienka ze skanującymi liniami, efekt pisania na maszynie w hero,
 - na słabszych urządzeniach mniej cząsteczek, pauza gdy karta jest w tle, wersja statyczna przy „ogranicz ruch”.
 
-Wszystko własnym kodem, bez bibliotek i zasobów z sieci.
+Wszystko lokalnie, bez zasobów z sieci. Gdy WebGL jest niedostępny, zostają roboty 2D.
+
+Biblioteka three.js (licencja MIT) jest wbudowana w `nanoboty.js`.
 
 ## Cechy
 
