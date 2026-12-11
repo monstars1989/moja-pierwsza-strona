@@ -5,20 +5,40 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Patryk – budowlanka, wykończenia i AI</title>
 <meta name="description" content="Patryk: budowlanka i wykończenia pod klucz, wcześniej reklama wizualna i eventy. Dziś łączę to z AI i buduję narzędzia, które oddają czas szefom firm remontowych.">
-<meta name="color-scheme" content="light dark">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23f5a524'/%3E%3Ctext x='32' y='45' font-size='36' font-family='sans-serif' font-weight='700' text-anchor='middle' fill='%230f1420'%3EP%3C/text%3E%3C/svg%3E">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#060912">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2306091a'/%3E%3Crect x='3' y='3' width='58' height='58' rx='12' fill='none' stroke='%2319f0ff' stroke-width='3'/%3E%3Ctext x='32' y='45' font-size='34' font-family='monospace' font-weight='700' text-anchor='middle' fill='%2319f0ff'%3EP%3C/text%3E%3C/svg%3E">
 <script>
-  // ustaw motyw przed renderem (bez migotania)
-  try { var t = localStorage.getItem('motyw'); if (t === 'jasny' || t === 'ciemny') document.documentElement.dataset.motyw = t; } catch (e) {}
+  // motyw (domyślnie ciemny) i flagi ustawiane przed pierwszym renderem
+  (function () {
+    var r = document.documentElement;
+    r.classList.add('js');
+    var t = null;
+    try { t = localStorage.getItem('motyw'); } catch (e) {}
+    r.dataset.motyw = (t === 'jasny') ? 'jasny' : 'ciemny';
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) r.classList.add('intro');
+  })();
 </script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <a class="skip" href="#tresc">Przejdź do treści</a>
 
+<canvas id="fx" aria-hidden="true"></canvas>
+<canvas id="rb" aria-hidden="true"></canvas>
+
+<div id="intro" aria-label="Intro">
+  <canvas id="introfx" aria-hidden="true"></canvas>
+  <div class="intro-box" aria-hidden="true">
+    <p class="mono" id="introtxt"></p>
+    <div class="progress"><i id="introbar"></i></div>
+  </div>
+  <button id="skip" type="button">Pomiń intro</button>
+</div>
+
 <header class="top">
   <nav class="nav" aria-label="Główna nawigacja">
-    <a class="logo" href="#start" aria-label="Patryk – strona główna">P<span>.</span></a>
+    <a class="logo mono" href="#start" aria-label="Patryk – strona główna">&gt;P<span>_</span></a>
     <ul class="links">
       <li><a href="#o-mnie">O mnie</a></li>
       <li><a href="#zajecia">Czym się zajmuję</a></li>
@@ -27,7 +47,7 @@
       <li><a href="#projekty">Projekty</a></li>
       <li><a href="#kontakt">Kontakt</a></li>
     </ul>
-    <button class="theme" id="theme" type="button" aria-label="Przełącz motyw jasny/ciemny" aria-pressed="false">
+    <button class="theme" id="theme" type="button" aria-label="Przełącz motyw jasny/ciemny" aria-pressed="true">
       <svg class="i-moon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
       <svg class="i-sun" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></g></svg>
     </button>
@@ -38,9 +58,10 @@
 
   <section class="hero" id="start" aria-labelledby="h-hero">
     <div class="wrap hero-grid">
-      <div class="hero-text reveal">
-        <p class="eyebrow">Budowlanka · Wykończenia · AI</p>
-        <h1 id="h-hero">Cześć, jestem <span class="grad">Patryk</span>.</h1>
+      <div class="hero-text reveal" id="hero-text">
+        <p class="term mono"><span class="prompt">patryk@portfolio:~$</span> <span id="typed">whoami</span><span class="caret" aria-hidden="true"></span></p>
+        <p class="eyebrow mono">Budowlanka · Wykończenia · AI</p>
+        <h1 id="h-hero">Cześć, jestem <span class="grad glitch" data-t="Patryk">Patryk</span>.</h1>
         <p class="lead">Od reklamy wizualnej i eventów, przez wykończenia pod klucz, do narzędzi z AI, które oddają szefom firm remontowych czas tracony na wyceny i papiery.</p>
         <div class="cta">
           <a class="btn primary" href="#projekty">Zobacz, nad czym pracuję</a>
@@ -52,43 +73,56 @@
           <defs>
             <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--akcent)"/><stop offset="1" stop-color="var(--akcent2)"/></linearGradient>
           </defs>
-          <rect class="a1" x="40" y="200" width="240" height="80" rx="14" fill="none" stroke="url(#g1)" stroke-width="3"/>
-          <rect class="a2" x="70" y="130" width="180" height="60" rx="14" fill="none" stroke="url(#g1)" stroke-width="3" opacity=".8"/>
-          <rect class="a3" x="100" y="70" width="120" height="50" rx="14" fill="url(#g1)" opacity=".95"/>
-          <circle cx="160" cy="95" r="8" fill="var(--tlo)"/>
-          <path d="M60 240h60M60 255h110M200 240h60" stroke="url(#g1)" stroke-width="3" stroke-linecap="round" opacity=".7"/>
+          <g class="bot">
+            <line x1="160" y1="38" x2="160" y2="66" stroke="url(#g1)" stroke-width="4" stroke-linecap="round"/>
+            <circle class="ant" cx="160" cy="32" r="8" fill="var(--akcent2)"/>
+            <rect x="82" y="66" width="156" height="118" rx="56" fill="var(--karta-s)" stroke="url(#g1)" stroke-width="4"/>
+            <rect x="104" y="92" width="112" height="56" rx="28" fill="none" stroke="url(#g1)" stroke-width="2.5" opacity=".7"/>
+            <circle class="eye" cx="136" cy="120" r="12" fill="var(--zielony)"/>
+            <circle class="eye" cx="184" cy="120" r="12" fill="var(--zielony)"/>
+            <path d="M138 164h44" stroke="url(#g1)" stroke-width="5" stroke-linecap="round"/>
+            <rect x="58" y="104" width="16" height="42" rx="8" fill="url(#g1)"/>
+            <rect x="246" y="104" width="16" height="42" rx="8" fill="url(#g1)"/>
+            <rect x="112" y="196" width="96" height="70" rx="35" fill="var(--karta-s)" stroke="url(#g1)" stroke-width="4"/>
+            <path d="M132 224h56M132 242h34" stroke="url(#g1)" stroke-width="4" stroke-linecap="round" opacity=".8"/>
+            <rect class="scan" x="86" y="70" width="148" height="4" rx="2" fill="var(--zielony)"/>
+          </g>
         </svg>
       </div>
     </div>
   </section>
 
   <section id="o-mnie" aria-labelledby="h-o">
-    <div class="wrap narrow reveal">
-      <p class="eyebrow">O mnie</p>
-      <h2 id="h-o">Praktyk z budowy, który uczy się programować</h2>
-      <p>Znam pracę od strony ekipy i klienta: wykończenia pod klucz, wcześniej reklama wizualna i eventy, gdzie liczy się termin, detal i to, żeby wszystko zagrało na czas.</p>
-      <p>Dziś łączę to doświadczenie z AI. Nie dla samej technologii, tylko po to, żeby szef firmy remontowej mniej siedział nad papierami, a więcej nad swoją robotą.</p>
+    <div class="wrap narrow">
+      <div class="reveal">
+        <p class="eyebrow mono">// O mnie</p>
+        <h2 id="h-o">Praktyk z budowy, który uczy się programować</h2>
+      </div>
+      <div class="panel reveal" data-file="o-mnie.md">
+        <p>Znam pracę od strony ekipy i klienta: wykończenia pod klucz, wcześniej reklama wizualna i eventy, gdzie liczy się termin, detal i to, żeby wszystko zagrało na czas.</p>
+        <p>Dziś łączę to doświadczenie z AI. Nie dla samej technologii, tylko po to, żeby szef firmy remontowej mniej siedział nad papierami, a więcej nad swoją robotą.</p>
+      </div>
     </div>
   </section>
 
   <section id="zajecia" class="alt" aria-labelledby="h-z">
     <div class="wrap">
       <div class="reveal">
-        <p class="eyebrow">Czym się zajmuję</p>
+        <p class="eyebrow mono">// Czym się zajmuję</p>
         <h2 id="h-z">Trzy światy, jedno podejście</h2>
       </div>
       <div class="cards">
-        <article class="card reveal">
+        <article class="card reveal" data-file="budowlanka.md">
           <div class="ico" aria-hidden="true">🏗️</div>
           <h3>Budowlanka i wykończenia</h3>
           <p>Wykończenia pod klucz: wiem, ile naprawdę kosztuje czas i bałagan w dokumentach.</p>
         </article>
-        <article class="card reveal">
+        <article class="card reveal" data-file="narzędzia-ai.md">
           <div class="ico" aria-hidden="true">🤖</div>
           <h3>Narzędzia z AI</h3>
           <p>Buduję narzędzia, które oddają szefom firm remontowych czas tracony na wyceny i papiery.</p>
         </article>
-        <article class="card reveal">
+        <article class="card reveal" data-file="weryfikacja.md">
           <div class="ico" aria-hidden="true">✅</div>
           <h3>Weryfikacja i bezpieczeństwo</h3>
           <p>Sprawdzam pracę agentów AI. Gdy czegoś nie wiadomo, ma paść „nie wiem”, a nie zgadywanie.</p>
@@ -100,7 +134,7 @@
   <section id="sciezka" aria-labelledby="h-s">
     <div class="wrap narrow">
       <div class="reveal">
-        <p class="eyebrow">Ścieżka</p>
+        <p class="eyebrow mono">// Ścieżka</p>
         <h2 id="h-s">Skąd przychodzę i dokąd idę</h2>
       </div>
       <ol class="timeline">
@@ -116,7 +150,7 @@
         </li>
         <li class="reveal now">
           <span class="dot" aria-hidden="true"></span>
-          <h3>AI w służbie firm remontowych <small>teraz</small></h3>
+          <h3>AI w służbie firm remontowych <small class="mono">teraz</small></h3>
           <p>Łączę doświadczenie z budowy z AI i uczę się budować własne narzędzia.</p>
         </li>
       </ol>
@@ -126,11 +160,11 @@
   <section id="nauka" class="alt" aria-labelledby="h-n">
     <div class="wrap">
       <div class="reveal">
-        <p class="eyebrow">Czego się uczę</p>
+        <p class="eyebrow mono">// Czego się uczę</p>
         <h2 id="h-n">Kurs AI Master Mentoring, 2026</h2>
         <p class="sub">Uczę się na praktyce, od podstaw. Oto obszary, nad którymi pracuję.</p>
       </div>
-      <ul class="chips">
+      <ul class="chips mono">
         <li class="reveal">Praca z Claude na własnym komputerze</li>
         <li class="reveal">Git i GitHub</li>
         <li class="reveal">Bezpieczna praca z AI: hasła, 2FA, zero kluczy w kodzie</li>
@@ -146,23 +180,23 @@
   <section id="projekty" aria-labelledby="h-p">
     <div class="wrap">
       <div class="reveal">
-        <p class="eyebrow">Projekty</p>
+        <p class="eyebrow mono">// Projekty</p>
         <h2 id="h-p">Nad czym pracuję</h2>
         <p class="sub">Uczciwie: jestem na początku drogi, więc pokazuję to, co faktycznie istnieje.</p>
       </div>
       <div class="cards">
-        <article class="card reveal">
-          <span class="badge">W budowie</span>
+        <article class="card reveal" data-file="narzędzie-do-wycen.md">
+          <span class="badge mono">W budowie</span>
           <h3>Narzędzie do wycen i papierów</h3>
           <p>Narzędzie z AI, które ma odciążyć szefa firmy remontowej z wycen i papierów. Szczegóły na razie zostają po stronie firmy.</p>
         </article>
-        <article class="card reveal">
-          <span class="badge ok">Gotowe</span>
+        <article class="card reveal" data-file="ta-strona.html">
+          <span class="badge ok mono">Gotowe</span>
           <h3>Ta strona</h3>
-          <p>Czysty HTML, CSS i odrobina JavaScriptu. Bez frameworków, bez śledzenia, otwiera się dwuklikiem.</p>
+          <p>Czysty HTML, CSS i JavaScript rysujący na canvasie. Bez frameworków, bez śledzenia, otwiera się dwuklikiem.</p>
         </article>
-        <article class="card reveal">
-          <span class="badge muted">Wkrótce</span>
+        <article class="card reveal" data-file="wkrótce.txt">
+          <span class="badge muted mono">Wkrótce</span>
           <h3>Kolejne projekty</h3>
           <p>Gdy powstanie coś, co warto pokazać, pojawi się tutaj.</p>
         </article>
@@ -171,11 +205,13 @@
   </section>
 
   <section id="kontakt" class="alt" aria-labelledby="h-k">
-    <div class="wrap narrow center reveal">
-      <p class="eyebrow">Kontakt</p>
-      <h2 id="h-k">Zajrzyj na mój GitHub</h2>
-      <p class="sub">Tam znajdziesz moje repozytoria i aktualne postępy.</p>
-      <a class="btn primary" href="https://github.com/monstars1989" rel="noopener noreferrer">github.com/monstars1989</a>
+    <div class="wrap narrow center">
+      <div class="reveal">
+        <p class="eyebrow mono">// Kontakt</p>
+        <h2 id="h-k">Zajrzyj na mój GitHub</h2>
+        <p class="sub">Tam znajdziesz moje repozytoria i aktualne postępy.</p>
+        <a class="btn primary" href="https://github.com/monstars1989" rel="noopener noreferrer">github.com/monstars1989</a>
+      </div>
     </div>
   </section>
 
@@ -183,7 +219,7 @@
 
 <footer class="foot">
   <div class="wrap">
-    <p>© 2026 Patryk · Strona przygotowana z Claude w ramach kursu AI Master Mentoring.</p>
+    <p class="mono">© 2026 Patryk · Strona przygotowana z Claude w ramach kursu AI Master Mentoring.</p>
   </div>
 </footer>
 
