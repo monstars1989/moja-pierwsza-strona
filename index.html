@@ -27,6 +27,8 @@
 <canvas id="fx" aria-hidden="true"></canvas>
 <canvas id="rb" aria-hidden="true"></canvas>
 
+<div id="capt" role="status" aria-live="polite"><span class="who mono">Asystent:</span> <span class="txt"></span></div>
+
 <div id="intro" aria-label="Intro">
   <canvas id="introfx" aria-hidden="true"></canvas>
   <div class="intro-box" aria-hidden="true">
@@ -47,6 +49,7 @@
       <li><a href="#projekty">Projekty</a></li>
       <li><a href="#kontakt">Kontakt</a></li>
     </ul>
+    <button class="snd" id="snd" type="button" aria-pressed="false" title="Włącz dźwięk (najlepiej w słuchawkach)"><span class="ic" aria-hidden="true">🔇</span><span class="lbl">Włącz dźwięk</span></button>
     <button class="theme" id="theme" type="button" aria-label="Przełącz motyw jasny/ciemny" aria-pressed="true">
       <svg class="i-moon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
       <svg class="i-sun" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></g></svg>
@@ -68,27 +71,16 @@
           <a class="btn ghost" href="#kontakt">Kontakt</a>
         </div>
       </div>
-      <div class="hero-art reveal" aria-hidden="true">
-        <svg viewBox="0 0 320 320" role="presentation">
-          <defs>
-            <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--akcent)"/><stop offset="1" stop-color="var(--akcent2)"/></linearGradient>
-          </defs>
-          <g class="bot">
-            <line x1="160" y1="38" x2="160" y2="66" stroke="url(#g1)" stroke-width="4" stroke-linecap="round"/>
-            <circle class="ant" cx="160" cy="32" r="8" fill="var(--akcent2)"/>
-            <rect x="82" y="66" width="156" height="118" rx="56" fill="var(--karta-s)" stroke="url(#g1)" stroke-width="4"/>
-            <rect x="104" y="92" width="112" height="56" rx="28" fill="none" stroke="url(#g1)" stroke-width="2.5" opacity=".7"/>
-            <circle class="eye" cx="136" cy="120" r="12" fill="var(--zielony)"/>
-            <circle class="eye" cx="184" cy="120" r="12" fill="var(--zielony)"/>
-            <path d="M138 164h44" stroke="url(#g1)" stroke-width="5" stroke-linecap="round"/>
-            <rect x="58" y="104" width="16" height="42" rx="8" fill="url(#g1)"/>
-            <rect x="246" y="104" width="16" height="42" rx="8" fill="url(#g1)"/>
-            <rect x="112" y="196" width="96" height="70" rx="35" fill="var(--karta-s)" stroke="url(#g1)" stroke-width="4"/>
-            <path d="M132 224h56M132 242h34" stroke="url(#g1)" stroke-width="4" stroke-linecap="round" opacity=".8"/>
-            <rect class="scan" x="86" y="70" width="148" height="4" rx="2" fill="var(--zielony)"/>
-          </g>
-        </svg>
+      <div class="hero-art reveal">
+        <img class="agent-img" src="assets/asystent.webp" width="720" height="858" alt="Asystent AI: biała humanoidalna postać ze świecącymi, cyjanowymi liniami">
       </div>
+    </div>
+  </section>
+
+  <section id="mozg" class="brain" aria-label="Ilustracja: mózg AI otoczony rojem mini-dronów">
+    <div class="brain-wrap reveal">
+      <video id="mozg-video" muted loop playsinline preload="none" poster="assets/wideo/mozg-poster-800.webp" aria-hidden="true" tabindex="-1"></video>
+      <p class="brain-cap mono">// mózg AI i roje mini-dronów (ilustracja)</p>
     </div>
   </section>
 
@@ -223,6 +215,8 @@
   </div>
 </footer>
 
+<script src="audio.js"></script>
+<script src="agent.js"></script>
 <script src="script.js"></script>
 </body>
 </html>

@@ -204,7 +204,8 @@
     };
     var tg = target(r); r.vx = (tg.x - r.x) * 0.5 + (rnd() - 0.5) * 120; r.vy = (tg.y - r.y) * 0.5 + (rnd() - 0.5) * 120;
     if (GL && !ambient && gl3count() < maxGL) {
-      r.d3 = GL.N.createDron({ light: false, shadow: false, hover: 0, quality: small ? 'low' : undefined });
+      if (miniFactory && rnd() < 0.5) { r.d3 = miniFactory(); r.mini = true; }
+      else r.d3 = GL.N.createDron({ light: false, shadow: false, hover: 0, quality: small ? 'low' : undefined });
       GL.sc.add(r.d3);
     }
     robots.push(r); return r;
@@ -298,7 +299,7 @@
         r.vx += (dx * k - r.vx * damp) * dts; r.vy += (dy * k - r.vy * damp) * dts;
         var rcv = r.el.getBoundingClientRect();
         if (!inView(rcv) && r.t > 0.4) { revealEl(r.el); r.st = 'out'; r.carry = false; pickExit(r); }
-        else if ((d < 24 && Math.hypot(r.vx, r.vy) < 260) || r.t > 3.2) { r.st = 'work'; r.t = 0; r.carry = false; revealEl(r.el); }
+        else if ((d < 24 && Math.hypot(r.vx, r.vy) < 260) || r.t > 3.2) { r.st = 'work'; r.t = 0; r.carry = false; sfx('spawanie', r.x, r.y); revealEl(r.el); sfx('zatrzask', r.x, r.y); }
       } else if (r.st === 'work') {
         r.vx += (dx * 20 - r.vx * 5) * dts; r.vy += (dy * 20 - r.vy * 5) * dts;
         if (rnd() < 0.5) addSpark(rsparks, r.x + (rnd() - 0.5) * 30, r.y + 8, (rnd() - 0.5) * 80, 20 + rnd() * 50, 0.5, 'fx4');
@@ -333,6 +334,7 @@
     rx.shadowBlur = 0;
     rx.globalCompositeOperation = dark ? 'lighter' : 'source-over';
     stepSparks(rsparks, rx, t, lum);
+    drawClickFx(t, lum);
     rx.globalCompositeOperation = 'source-over';
   }
 
@@ -340,7 +342,7 @@
   /* ---------- 3D: nanoboty z wzorcowego portfolio (three.js, zbudowane do jednego pliku nanoboty.js) ---------- */
   var GL = null, walkers = [], maxGL = small ? 5 : 10;
   function gl3count() { var n = 0; robots.forEach(function (r) { if (r.d3) n++; }); return n; }
-  function dropGL(r) { if (r.d3 && GL) { GL.sc.remove(r.d3); try { r.d3.dispose && r.d3.dispose(); } catch (e) {} r.d3 = null; } }
+  function dropGL(r) { r.dead = true; if (r.snd) { r.snd.stop(); r.snd = null; } if (r.d3 && GL) { GL.sc.remove(r.d3); try { r.d3.dispose && r.d3.dispose(); } catch (e) {} r.d3 = null; } }
   function glResize() {
     if (!GL) return;
     GL.ren.setPixelRatio(DPR); GL.ren.setSize(W, H, false);
@@ -363,6 +365,9 @@
       sc.add(P); walkers.push(P);
       if (!small) { var K = N.createNosiciel({ quality: undefined, shadow: false }); K.userData.kind = 'nosiciel'; K.userData.v = 26; K.userData.dir = -1; K.userData.x = W * 0.75; sc.add(K); walkers.push(K); }
       walkers.forEach(function (w) { w.userData.t = rnd() * 6; w.setAction('move'); });
+      if (window.Agent) Agent.init({ GL: GL, small: small, W: function () { return W; }, H: function () { return H; }, mouse: mouse,
+        introDone: function () { return introDone; }, onAssembled: function (x, y) { burst(rsparks, x, y, 50, 260, 'fx1'); } });
+      flyT = 5000; buildMiniKit();
     } catch (e) { GL = null; if (window.console) console.warn('WebGL niedostępny, zostają roboty 2D'); }
   }
   function stepGL(dt, now) {
@@ -371,6 +376,7 @@
     for (i = 0; i < robots.length; i++) {
       var r = robots[i]; if (!r.d3) continue;
       r.d3.position.set(r.x - W / 2, -(r.y - H / 2), 0);
+      if (r.mini) { r.d3.scale.setScalar(24 * r.s); r.d3.rotation.y += dts * 3; continue; }
       var sc = 62 * r.s; r.d3.scale.setScalar(sc);
       r.d3.rotation.set(Math.max(-0.5, Math.min(0.5, r.vy * 0.0007)), Math.max(-0.9, Math.min(0.9, r.vx * 0.0014)), Math.max(-0.5, Math.min(0.5, -r.vx * 0.0009)));
       var act = r.st === 'work' ? 'work' : 'move'; if (r.act !== act) { r.act = act; r.d3.setAction(act); }
@@ -386,8 +392,127 @@
       w.rotation.set(0.25, u.dir > 0 ? Math.PI / 2 * 0.92 : -Math.PI / 2 * 0.92, 0);
       w.update(dts);
     }
+    if (window.Agent && Agent.ready) Agent.update(dt, now);
+    stepFly(dts, dt); stepSwarm(dts, dt);
+    if (window.Snd && Snd.on) syncSounds();
     GL.ren.render(GL.sc, GL.cam);
   }
+  /* mini-drony z filmu: okrągłe, sześciokątny pancerz, świecący rdzeń (rój po orbitach + dostawcy sekcji) */
+  var miniFactory = null, swarm = [], swarmC = { x: 0, y: 0, R: 200, init: false };
+  function buildMiniKit() {
+    var T = GL.T, core = new T.MeshBasicMaterial({ color: 0xbff8ff }), shell = new T.MeshStandardMaterial({ color: 0x24344f, metalness: 0.85, roughness: 0.28, emissive: 0x0a2a44, emissiveIntensity: 0.7 }), rim = new T.MeshBasicMaterial({ color: 0x3fd8ff });
+    var gCore = new T.SphereGeometry(0.32, 14, 10), gPlate = new T.CylinderGeometry(0.3, 0.3, 0.1, 6), gRing = new T.TorusGeometry(0.62, 0.05, 6, 6), gCap = new T.CylinderGeometry(0.34, 0.34, 0.08, 6);
+    var cv = document.createElement('canvas'); cv.width = cv.height = 64; var x = cv.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, 'rgba(120,235,255,.95)'); g.addColorStop(0.3, 'rgba(60,170,255,.45)'); g.addColorStop(1, 'rgba(30,100,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    var spr = new T.SpriteMaterial({ map: new T.CanvasTexture(cv), blending: T.AdditiveBlending, transparent: true, depthWrite: false });
+    miniFactory = function () {
+      var grp = new T.Group(), i, pv, pl;
+      grp.add(new T.Mesh(gCore, core));
+      for (i = 0; i < 6; i++) { pv = new T.Group(); pv.rotation.y = i * Math.PI / 3; pl = new T.Mesh(gPlate, shell); pl.position.x = 0.56; pl.rotation.z = Math.PI / 2; pv.add(pl); grp.add(pv); }
+      var top = new T.Mesh(gCap, shell); top.position.y = 0.5; var bot = new T.Mesh(gCap, shell); bot.position.y = -0.5; grp.add(top, bot);
+      var ring = new T.Mesh(gRing, rim); ring.rotation.x = Math.PI / 2; grp.add(ring);
+      var sp = new T.Sprite(spr); sp.scale.set(3.4, 3.4, 1); grp.add(sp);
+      grp.userData.spin = 1 + rnd() * 2; return grp;
+    };
+    var n = small ? 10 : 26;
+    for (var j = 0; j < n; j++) {
+      var m = miniFactory(); m.scale.setScalar(20 + rnd() * 14); m.visible = false; GL.sc.add(m);
+      swarm.push({ g: m, th: rnd() * TAU, w: (0.25 + rnd() * 0.5) * (rnd() < 0.5 ? 1 : -1), k: 0.8 + rnd() * 0.75, incl: (rnd() - 0.5) * 1.2, roll: (rnd() - 0.5) * 1.6 });
+    }
+  }
+  var ev = null;
+  function stepSwarm(dts, dt) {
+    if (!swarm.length) return;
+    var tx, ty, tR, vr = vid ? vid.getBoundingClientRect() : null;
+    if (vr && vr.bottom > 0 && vr.top < H) { tx = vr.left + vr.width * 0.62; ty = vr.top + vr.height * 0.46; tR = Math.min(vr.height, vr.width * 0.5) * 0.42; }
+    else { tx = W * (W > 900 ? 0.7 : 0.5); ty = H * 0.5; tR = Math.min(W * (W > 900 ? 0.3 : 0.5), H * 0.46) * 0.95; }
+    if (!swarmC.init) { swarmC.x = tx; swarmC.y = ty; swarmC.R = tR; swarmC.init = true; }
+    var f = Math.min(1, dts * 2.5); swarmC.x += (tx - swarmC.x) * f; swarmC.y += (ty - swarmC.y) * f; swarmC.R += (tR - swarmC.R) * f;
+    if (!ev) ev = new GL.T.Euler();
+    var vis = introDone, i, s, q = Math.floor(swarm.length * Math.max(0.4, Q));
+    for (i = 0; i < swarm.length; i++) {
+      s = swarm[i]; s.g.visible = vis && i < q; if (!s.g.visible) continue;
+      s.th += s.w * dts; ev.set(s.incl, 0, s.roll);
+      s.g.position.set(Math.cos(s.th) * swarmC.R * s.k, 0, Math.sin(s.th) * swarmC.R * s.k * 0.7).applyEuler(ev);
+      s.g.position.x += swarmC.x - W / 2; s.g.position.y = -(swarmC.y - H / 2) + s.g.position.y; s.g.position.z *= 0.6;
+      s.g.rotation.y += dts * s.g.userData.spin;
+    }
+  }
+  /* dźwięk przestrzenny: źródła idą za robotami */
+  function sfx(n, x, y, v) { if (window.Snd && Snd.on) Snd.play(n, x, y, v); }
+  function syncSounds() {
+    var i, r, w;
+    for (i = 0; i < robots.length; i++) { r = robots[i]; if (r.d3 && !r.mini && !r.snd && !r.dead) { (function (rr) { rr.snd = Snd.loop('dron', function () { return rr.dead ? null : { x: rr.x, y: rr.y }; }, 0.3); })(r); } }
+    for (i = 0; i < walkers.length; i++) { w = walkers[i]; if (!w.userData.snd) { (function (ww) { ww.userData.snd = Snd.loop(ww.userData.kind === 'pajak' ? 'pajak' : 'gasienice', function () { return { x: ww.userData.x, y: H - 30 }; }, 0.22); })(w); } }
+  }
+  /* przelatujący w tle dron w jakości wysokiej (4K) */
+  var fly = null, flyT = 1e9;
+  function stepFly(dts, dt) {
+    if (small) return;
+    if (!fly) {
+      if (!introDone) return; flyT -= dt; if (flyT > 0) return;
+      var a = edgePoint(), b = edgePoint(); if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) < W * 0.6) b = { x: W - a.x, y: H - a.y };
+      fly = { b: GL.N.createDron({ quality: 'high', light: true, shadow: false, hover: 0 }), t: 0, d: 8 + rnd() * 3, a: a, c: { x: rnd() * W, y: rnd() * H }, e: b, x: a.x, y: a.y, px: a.x, py: a.y };
+      fly.b.scale.setScalar(150); fly.b.setAction('move'); GL.sc.add(fly.b); sfx('przelot', a.x, a.y);
+      fly.snd = (window.Snd && Snd.on) ? Snd.loop('dron', function () { return fly ? { x: fly.x, y: fly.y } : null; }, 0.35) : null;
+      return;
+    }
+    fly.t += dts; var q = fly.t / fly.d, u = 1 - q;
+    fly.px = fly.x; fly.py = fly.y;
+    fly.x = u * u * fly.a.x + 2 * u * q * fly.c.x + q * q * fly.e.x; fly.y = u * u * fly.a.y + 2 * u * q * fly.c.y + q * q * fly.e.y;
+    var vx = (fly.x - fly.px) / Math.max(dts, 0.001), vy = (fly.y - fly.py) / Math.max(dts, 0.001);
+    fly.b.position.set(fly.x - W / 2, -(fly.y - H / 2), -260);
+    fly.b.rotation.set(Math.max(-0.5, Math.min(0.5, vy * 0.0006)), Math.max(-1.1, Math.min(1.1, vx * 0.0012)), Math.max(-0.5, Math.min(0.5, -vx * 0.0008)));
+    fly.b.update(dts);
+    if (q >= 1) { GL.sc.remove(fly.b); try { fly.b.dispose && fly.b.dispose(); } catch (e) {} if (fly.snd) fly.snd.stop(); fly = null; flyT = 9000 + rnd() * 8000; }
+  }
+
+  /* ---------- film mózgu: leniwe ładowanie, pauza poza kadrem, reduced-motion = plakat ---------- */
+  var vid = document.getElementById('mozg-video');
+  if (vid) {
+    if (!small && innerWidth >= 800) vid.poster = 'assets/wideo/mozg-poster-1600.webp';
+    if (!reduce && 'IntersectionObserver' in window) {
+      new IntersectionObserver(function (es) {
+        es.forEach(function (e) {
+          if (e.isIntersecting) { if (!vid.getAttribute('src')) vid.src = (small || innerWidth < 800) ? 'assets/wideo/mozg-720.mp4' : 'assets/wideo/mozg-1080.mp4'; var pr = vid.play(); if (pr && pr.catch) pr.catch(function () {}); }
+          else if (vid.pause) vid.pause();
+        });
+      }, { rootMargin: '150px' }).observe(vid);
+    }
+  }
+
+  /* ---------- klik: dźwięk + błysk/fala/iskry/laser (za każdym razem inny efekt) ---------- */
+  var fxs = [], fxOrder = ['ring', 'flash', 'sparks', 'laser', 'scan', 'shock'], fxIdx = rnd() * 6 | 0, lastSnd = '', SND = ['hotspot', 'zatrzask', 'puls', 'przejscie', 'spawanie', 'przelot'];
+  function clickFx(x, y, el, quiet) {
+    var t = fxOrder[fxIdx % fxOrder.length]; fxIdx += 1 + (rnd() * 2 | 0);
+    var col = COLS[rnd() * 3 | 0];
+    if (el && el.classList) { el.classList.remove('zap'); void el.offsetWidth; el.classList.add('zap'); setTimeout(function () { el.classList.remove('zap'); }, 650); }
+    if (!quiet) { var n; do { n = SND[rnd() * SND.length | 0]; } while (n === lastSnd); lastSnd = n; sfx(n, x, y); }
+    if (reduce) return;
+    if (t === 'ring') { fxs.push({ t: 'ring', x: x, y: y, l: 0, d: 0.8, c: col }); fxs.push({ t: 'ring', x: x, y: y, l: -0.15, d: 0.8, c: 'fx1' }); }
+    else if (t === 'flash') fxs.push({ t: 'flash', x: x, y: y, l: 0, d: 0.5, c: col });
+    else if (t === 'sparks') { burst(rsparks, x, y, 34, 300, 'fx4'); burst(rsparks, x, y, 14, 200, col); fxs.push({ t: 'flash', x: x, y: y, l: 0, d: 0.25, c: 'fx4' }); }
+    else if (t === 'laser') { var p = edgePoint(); fxs.push({ t: 'laser', x1: p.x, y1: p.y, x: x, y: y, l: 0, d: 0.45, c: col }); burst(rsparks, x, y, 16, 220, col); }
+    else if (t === 'scan') fxs.push({ t: 'scan', y: y, l: 0, d: 0.7, c: col });
+    else { fxs.push({ t: 'ring', x: x, y: y, l: 0, d: 0.6, c: col }); var tg = el && el.closest ? (el.closest('.card, .panel') || el) : null; if (tg && tg.classList) { tg.classList.add('shake'); setTimeout(function () { tg.classList.remove('shake'); }, 400); } }
+    if (fxs.length > 24) fxs.splice(0, fxs.length - 24);
+  }
+  function drawClickFx(dt, lum) {
+    var dts = dt * 0.001; rx.globalCompositeOperation = dark ? 'lighter' : 'source-over'; rx.lineCap = 'round';
+    for (var i = fxs.length - 1; i >= 0; i--) {
+      var f = fxs[i]; f.l += dts; if (f.l < 0) continue; var q = f.l / f.d; if (q >= 1) { fxs.splice(i, 1); continue; }
+      if (f.t === 'ring') { rx.strokeStyle = rgba(f.c, (1 - q) * 0.9 * lum); rx.lineWidth = 1 + 4 * (1 - q); rx.beginPath(); rx.arc(f.x, f.y, 8 + q * 190, 0, TAU); rx.stroke(); }
+      else if (f.t === 'flash') { var rr = 40 + q * 280, g = rx.createRadialGradient(f.x, f.y, 0, f.x, f.y, rr); g.addColorStop(0, rgba(f.c, (1 - q) * 0.85 * lum)); g.addColorStop(1, rgba(f.c, 0)); rx.fillStyle = g; rx.fillRect(f.x - rr, f.y - rr, rr * 2, rr * 2); }
+      else if (f.t === 'laser') { rx.strokeStyle = rgba(f.c, (1 - q) * 0.25 * lum); rx.lineWidth = 8; rx.beginPath(); rx.moveTo(f.x1, f.y1); rx.lineTo(f.x, f.y); rx.stroke(); rx.strokeStyle = rgba(f.c, (1 - q) * 0.95 * lum); rx.lineWidth = 2; rx.stroke(); }
+      else if (f.t === 'scan') { var yy = f.y + (q - 0.5) * H * 1.2; var g2 = rx.createLinearGradient(0, yy - 60, 0, yy + 4); g2.addColorStop(0, rgba(f.c, 0)); g2.addColorStop(1, rgba(f.c, (1 - q) * 0.5 * lum)); rx.fillStyle = g2; rx.fillRect(0, yy - 60, W, 64); rx.fillStyle = rgba(f.c, (1 - q) * lum); rx.fillRect(0, yy, W, 2); }
+    }
+    rx.globalCompositeOperation = 'source-over';
+  }
+  addEventListener('click', function (e) {
+    var el = e.target && e.target.closest && e.target.closest('a, button, .card, .panel, .chips li, .timeline li, .badge, .agent-img, .logo, .theme, .hero-art');
+    if (!el) return;
+    clickFx(e.clientX || innerWidth / 2, e.clientY || innerHeight / 2, el, el.id === 'snd');
+  }, true);
 
   /* ---------- efekt pisania w hero ---------- */
   var typedStarted = false, caretEl = null;
@@ -472,7 +597,7 @@
     if (introEnded) return; introEnded = true;
     if (fast) intro.style.transitionDuration = '.3s';
     intro.classList.add('out'); root.classList.remove('intro');
-    introDone = true; lastSpawn = performance.now();
+    introDone = true; lastSpawn = performance.now(); if (window.Agent) Agent.begin();
     setTimeout(function () { intro.style.display = 'none'; }, fast ? 350 : 850);
     // pierwsza fala robotów: tłok od krawędzi
     for (var i = 0; i < Math.floor(5 * Q + 2); i++) spawnRobot(null, true);
@@ -498,6 +623,7 @@
     dispatch(now);
     stepRobots(dt, now);
     stepGL(dt, now);
+    if (window.Snd) Snd.tick();
     drawRobots(dt, now);
   }
   (function loadNano() {
