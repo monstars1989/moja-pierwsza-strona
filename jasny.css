@@ -177,3 +177,18 @@ html[data-motyw="jasny"] #skip:hover { box-shadow: 0 0 18px rgba(255, 210, 150, 
 #swiat-jasny .j-panel em { color: #9a2f20; }
 .j-tags li { background: rgba(255, 255, 255, .42); border-color: rgba(42, 29, 38, .45); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .j-panel, .j-card { background: rgba(255, 249, 240, .82); } }
+
+/* RUNDA 2 (cz. 3): oś czasu „Trasa” jako obiekt 3D zawieszony na lianach (oprawa.js), ciepłe tło pod kolor zachodu */
+#j-sciezka .j-panel.tl3d { padding-top: 46px; background: linear-gradient(160deg, rgba(255, 236, 214, calc(.36 + .1 * var(--j-tun, 0))), rgba(255, 196, 170, calc(.26 + .1 * var(--j-tun, 0))) 70%, rgba(250, 170, 150, .24)); border-color: rgba(255, 235, 210, .7);
+  --tl-shadow: rgba(70, 20, 30, .48); --tl-stem: #4a6a26; --tl-leaf: #5c8f2f; --tl-leaf2: #8cb54a; }
+#j-sciezka .j-route li::before { box-shadow: 0 2px 0 rgba(42, 29, 38, .35), 0 0 0 3px rgba(255, 246, 236, .6); }
+#j-sciezka .j-route li.now::before { box-shadow: 0 0 0 4px rgba(179, 64, 47, .25), 0 0 14px rgba(255, 140, 90, .8); }
+
+/* przycisk GitHub 3D (jasny): wypolerowany bursztyn, fizycznie się wciska */
+:root[data-motyw="jasny"] a.gh3d, :root[data-motyw="jasny"] a.gh3d.j-btn.ghost { position: relative; overflow: hidden; display: inline-block; border: 0; border-radius: 999px; padding: 14px 30px; color: #2a1206; font-weight: 700; letter-spacing: .02em; text-decoration: none; text-shadow: 0 1px 0 rgba(255, 236, 200, .7);
+  background: radial-gradient(120% 140% at 30% 10%, #ffe1a6 0%, #f2b25e 34%, #d77f32 66%, #a9541f 100%);
+  box-shadow: 0 6px 0 #7a3a14, 0 8px 3px rgba(70, 25, 10, .35), 0 16px 28px rgba(120, 50, 20, .38), inset 0 2px 0 rgba(255, 246, 220, .9), inset 0 -4px 8px rgba(120, 50, 10, .4);
+  transform: translateY(0); transition: transform .32s cubic-bezier(.3, 1.6, .5, 1), box-shadow .32s cubic-bezier(.3, 1.6, .5, 1); }
+:root[data-motyw="jasny"] a.gh3d:hover { transform: translateY(-3px); box-shadow: 0 9px 0 #7a3a14, 0 11px 4px rgba(70, 25, 10, .3), 0 22px 34px rgba(120, 50, 20, .42), 0 0 22px rgba(255, 190, 110, .55), inset 0 2px 0 rgba(255, 246, 220, .95), inset 0 -4px 8px rgba(120, 50, 10, .4); }
+:root[data-motyw="jasny"] a.gh3d:active { transform: translateY(5px); transition-duration: .08s; box-shadow: 0 1px 0 #7a3a14, 0 2px 2px rgba(70, 25, 10, .45), inset 0 2px 7px rgba(110, 45, 10, .55); }
+:root[data-motyw="jasny"] a.gh3d:focus-visible { outline: 3px solid var(--j-coral); outline-offset: 5px; }

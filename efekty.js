@@ -6,12 +6,7 @@
   'use strict';
   var CFG = window.PS_CFG || {}, reduce = !!CFG.reduce || matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduce) return;
-  // przycisk GitHub (ciemny): fala po kliknieciu i krotka reakcja przed otwarciem linku
-  document.addEventListener('click', function (ev) {
-    var b = ev.target.closest && ev.target.closest('#kontakt .btn.primary'); if (!b || ev.defaultPrevented || ev.button || ev.metaKey || ev.ctrlKey) return;
-    var r = b.getBoundingClientRect(), s = document.createElement('span'); s.className = 'rip'; s.style.left = (ev.clientX - r.left) + 'px'; s.style.top = (ev.clientY - r.top) + 'px'; b.appendChild(s); b.classList.add('go');
-    ev.preventDefault(); var href = b.href; setTimeout(function () { b.classList.remove('go'); s.remove(); window.open(href, '_blank', 'noopener'); }, 320);
-  });
+  // przycisk GitHub: 3D i gaśnięcie jak telewizor obsługuje oprawa.js (wcześniej tu: fala i otwarcie w nowej karcie)
   var root = document.documentElement, small = !!CFG.small || innerWidth < 700, MAXP = small ? 24 : 60, TAU = Math.PI * 2;
   var cv = document.createElement('canvas'); cv.id = 'cur'; cv.setAttribute('aria-hidden', 'true'); document.body.appendChild(cv);
   var cx = cv.getContext('2d'), W = 0, H = 0, dpr = Math.min(window.devicePixelRatio || 1, 1.5);
