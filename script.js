@@ -76,7 +76,7 @@
     dust.length = 0;
     for (var i = 0; i < 140; i++) dust.push({ x: rnd(), y: rnd(), z: 0.2 + rnd() * 0.8, p: rnd() * TAU, s: rnd() < 0.15 ? 2 : 1 });
     streams.length = 0;
-    for (i = 0; i < 8; i++) streams.push({ x: rnd(), y: rnd() * 1.4 - 0.2, v: 0.04 + rnd() * 0.07, len: 6 + (rnd() * 8 | 0), ch: [] });
+    for (i = 0; i < 16; i++) streams.push({ x: (i + rnd()) / 16, y: rnd() * 1.4 - 0.2, v: 0.04 + rnd() * 0.07, len: 6 + (rnd() * 8 | 0), ch: [] }); // 2x więcej strumieni (równomiernie na szerokości)
   }
   initDust(); window.__bgReady = true;
   function addSpark(arr, x, y, vx, vy, life, col) { arr.push({ x: x, y: y, vx: vx, vy: vy, l: life, m: life, c: col || 'fx4' }); }
@@ -100,8 +100,9 @@
       var s = streams[i]; if (!still) { s.y += s.v * t * 0.001; if (s.y > 1.3) { s.y = -0.1; s.x = rnd(); } }
       for (j = 0; j < s.len; j++) {
         if (!s.ch[j] || (!still && rnd() < 0.01)) s.ch[j] = GLY[rnd() * GLY.length | 0];
-        bx.fillStyle = rgba('fx3', (j === 0 ? 0.55 : 0.28 * (1 - j / s.len)) * lum);
-        bx.fillText(s.ch[j], s.x * W, s.y * H - j * 14);
+        var sxp = s.x * W, syp = s.y * H - j * 14; if (!still && inZone(sxp, syp, 6)) continue; // znaki nie wchodzą pod tekst
+        bx.fillStyle = rgba('fx3', (j === 0 ? 0.5 : 0.24 * (1 - j / s.len)) * lum);
+        bx.fillText(s.ch[j], sxp, syp);
       }
     }
     // --- pył ---
