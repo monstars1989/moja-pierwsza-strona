@@ -205,7 +205,7 @@
       var gm = rockGeo(1, s[6] * 3.1, true), m = new T.Mesh(gm, rm); m.scale.set(s[3], s[4], s[5]); m.position.set(s[0], s[1], s[2]); m.rotation.y = s[6]; m.castShadow = m.receiveShadow = !!o.shadow; scene.add(m);
       if (true) { // roślinność na wierzchu: krzaki i paprocie z liści palm w małej skali
         m.updateMatrixWorld(true); var pos = gm.attributes.position, nrm = gm.attributes.normal, n = 0, tries = 0, wv = new T.Vector3();
-        while (n < (small ? 8 : 22) && tries++ < 600) { var ix = (rnd() * pos.count) | 0; if (nrm.getY(ix) < 0.6) continue; wv.fromBufferAttribute(pos, ix).applyMatrix4(m.matrixWorld); if (wv.z < 9 && wv.z > -67 && Math.hypot(wv.x, wv.y - TUN.y) < tunR(Math.atan2(wv.y - TUN.y, wv.x), wv.z - (TUN.z0 + TUN.z1) / 2) + 6.5) continue; veg.push([wv.x, wv.y - 0.15, wv.z, rnd() * TAU, 0.7 + rnd() * 0.8]); n++; }
+        while (n < (small ? 8 : 22) && tries++ < 600) { var ix = (rnd() * pos.count) | 0; if (nrm.getY(ix) < 0.6) continue; wv.fromBufferAttribute(pos, ix).applyMatrix4(m.matrixWorld); if (wv.z < 9 && wv.z > -67 && Math.hypot(wv.x, wv.y - TUN.y) < tunR(Math.atan2(wv.y - TUN.y, wv.x), wv.z - (TUN.z0 + TUN.z1) / 2) + 11) continue; veg.push([wv.x, wv.y - 0.15, wv.z, rnd() * TAU, 0.7 + rnd() * 0.8]); n++; }
       }
     });
     // krzewy na skałach + zwisające liście nad wlotem i wylotem
