@@ -271,3 +271,37 @@ html:not(.intro) #intro { display: none !important; }
 }
 
 @media (max-width: 700px) { .snd-hint { display: none; } } /* podpowiedź pod przyciskiem dźwięku nie nachodzi na tekst kart */
+#cur { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 64; }
+
+/* ---------- scena z mózgiem (ciemny): ostrzejsza, okna z kodem w HTML/CSS, większe okrągłe roboty ---------- */
+:root:not([data-motyw="jasny"]) body::after { opacity: .1; } /* słabsze linie skanowania: obraz i tekst nie są już poprążkowane */
+.kostki { max-width: 1280px; margin-inline: auto; aspect-ratio: 16 / 9; max-height: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); }
+.kostki img, .kostki video { object-position: 50% 45%; image-rendering: auto; }
+.kostki::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(90deg, #02060d 0, rgba(2, 6, 13, .88) 17%, transparent 30%, transparent 70%, rgba(2, 6, 13, .88) 83%, #02060d 100%); } /* zasłania wypalone w filmie okna; zamiast nich okna z HTML */
+.kb-win { position: absolute; z-index: 2; width: clamp(150px, 19%, 250px); border: 1px solid rgba(25, 240, 255, .75); border-radius: 8px; background: rgba(4, 18, 30, .72); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 0 0 1px rgba(25, 240, 255, .12); font: 500 clamp(.6rem, .9vw, .78rem)/1.45 ui-monospace, Consolas, monospace; color: #bff9ff; animation: kb-float 7s ease-in-out infinite; overflow: hidden; }
+.kb-win pre { margin: 0; padding: 8px 10px 10px; white-space: pre-wrap; font: inherit; }
+.kb-bar { display: flex; align-items: center; gap: 5px; padding: 5px 8px; border-bottom: 1px solid rgba(25, 240, 255, .35); background: rgba(25, 240, 255, .1); font-size: .85em; color: #7fe9ff; }
+.kb-bar i { width: 7px; height: 7px; border-radius: 50%; background: #19f0ff; opacity: .7; } .kb-bar span { margin-left: auto; }
+.kb-w1 { left: 5%; top: 14%; transform: perspective(600px) rotateY(14deg); } .kb-w2 { right: 5%; top: 18%; transform: perspective(600px) rotateY(-14deg); animation-delay: -2.5s; } .kb-w3 { left: 8%; bottom: 12%; transform: perspective(600px) rotateY(10deg); animation-delay: -4.5s; }
+.kb-bot { position: absolute; z-index: 3; --s: clamp(54px, 7.4vw, 100px); width: var(--s); aspect-ratio: 1; animation: kb-float 5s ease-in-out infinite; filter: drop-shadow(0 0 14px rgba(25, 240, 255, .75)); }
+.kb-bot b { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #fff, #c9d9ee 45%, #7f95b5 100%); }
+.kb-bot b::before { content: ""; position: absolute; left: 12%; right: 12%; top: 34%; height: 30%; border-radius: 50%; background: #06121a; box-shadow: inset 0 0 6px #000; }
+.kb-bot b::after { content: ""; position: absolute; left: 30%; top: 44%; width: 11%; height: 11%; border-radius: 50%; background: #19f0ff; box-shadow: 0 0 8px #19f0ff, calc(var(--s) * .4) 0 8px #19f0ff; }
+.kb-bot::after { content: ""; position: absolute; left: 50%; top: 50%; width: 220%; height: 2px; transform-origin: 0 50%; background: linear-gradient(90deg, rgba(25, 240, 255, .85), transparent); }
+.kb-b1 { left: 24%; top: 26%; } .kb-b1::after { transform: rotate(-168deg); width: 130%; } .kb-b2 { right: 22%; top: 34%; animation-delay: -1.7s; } .kb-b2::after { transform: rotate(12deg); } .kb-b3 { left: 26%; bottom: 14%; animation-delay: -3s; } .kb-b3::after { transform: rotate(-190deg); width: 140%; }
+@keyframes kb-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
+@media (max-width: 700px) { .kostki { aspect-ratio: 4 / 3; } .kb-w2, .kb-w3 { display: none; } .kb-w1 { left: 3%; top: 8%; width: 44%; } .kb-b2 { right: 6%; top: 10%; } .kb-b3 { display: none; } .kb-b1 { left: 54%; top: 40%; } }
+@media (prefers-reduced-motion: reduce) { .kb-win, .kb-bot { animation: none; } }
+
+/* ---------- kontakt (ciemny): szklana ramka z ostrą neonową krawędzią i błyskiem w ruchu, animowany przycisk GitHub ---------- */
+:root:not([data-motyw="jasny"]) #kontakt .wrap > div:not([class]) { position: relative; background: rgba(4, 16, 28, .5); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid rgba(25, 240, 255, .55); box-shadow: none; border-radius: 12px; }
+:root:not([data-motyw="jasny"]) #kontakt .wrap > div:not([class]) * { text-shadow: none; }
+:root:not([data-motyw="jasny"]) #kontakt .wrap > div:not([class])::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none; background: linear-gradient(115deg, transparent 40%, rgba(160, 255, 255, .95) 50%, transparent 60%) 0 0 / 260% 100%; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); animation: kt-sheen 5s linear infinite; }
+@keyframes kt-sheen { from { background-position: 160% 0; } to { background-position: -60% 0; } }
+:root:not([data-motyw="jasny"]) #kontakt .btn.primary { position: relative; overflow: hidden; animation: kt-hover 3.6s ease-in-out infinite; transition: transform .18s, filter .18s, box-shadow .18s; }
+:root:not([data-motyw="jasny"]) #kontakt .btn.primary:hover { transform: translateY(-3px) scale(1.06); filter: brightness(1.18); animation-play-state: paused; box-shadow: 0 0 26px rgba(var(--fx1), .75); }
+:root:not([data-motyw="jasny"]) #kontakt .btn.primary:active, :root:not([data-motyw="jasny"]) #kontakt .btn.primary.go { transform: scale(.95); filter: brightness(1.3); }
+@keyframes kt-hover { 0%, 100% { translate: 0 0; box-shadow: 0 0 14px rgba(var(--fx1), .35); } 50% { translate: 0 -4px; box-shadow: 0 0 26px rgba(var(--fx1), .65); } }
+.btn .rip { position: absolute; border-radius: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; background: rgba(255, 255, 255, .8); pointer-events: none; animation: kt-rip .5s ease-out forwards; }
+@keyframes kt-rip { to { transform: scale(26); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { :root:not([data-motyw="jasny"]) #kontakt .wrap > div:not([class])::before, :root:not([data-motyw="jasny"]) #kontakt .btn.primary { animation: none; } }

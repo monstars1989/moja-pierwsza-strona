@@ -38,6 +38,7 @@
   function apply() {
     var t = TIERS[P.tier], s = P.small;
     P.quality = t.q; P.post = t.post; P.msaa = t.msaa; P.tex = t.tex; P.aniso = t.aniso; P.shadow = t.shadow; P.aa = t.aa;
+    var qp = /[?&]dbg=([a-z0-9,]+)/.exec(location.search); if (qp) { qp[1].split(',').forEach(function (k) { if (k === 'nosh') P.shadow = 0; if (k === 'nopost') P.post = false; if (k === 'notex') P.tex = '1k'; if (k === 'noaa') P.aa = false; if (k === 'nobloom') P.nobloom = true; if (k === 'nomsaa') P.msaa = false; }); } // diagnostyka (testy): ?dbg=nosh,nopost,notex
     P.dpr = Math.min(dpr, t.dpr2d);                       // płótna 2D
     P.glDpr = Math.min(dpr, t.glDpr);                     // WebGL (adaptacyjnie w dół)
     P.glDprMax = Math.min(dpr, t.gpuCap);                 // sufit dla dynamicznej rozdzielczości

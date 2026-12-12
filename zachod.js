@@ -22,14 +22,21 @@
   }
   /* Doładowanie tekstur w wyższej rozdzielczości (2k/4k Poly Haven, CC0): scena rusza od razu z wbudowanym 1k, potem obrazy są podmieniane w miejscu */
   Y.upgrade = function () {
+    // PRZYCZYNA „mrygania na czarno”: wcześniej tekstura była najpierw dispose(), a dopiero potem dostawała nowy obraz 2k/4k – przez kilka klatek GPU
+    // pokazywał czarne bloki. Teraz nowa tekstura jest wgrywana do GPU z wyprzedzeniem (initTexture) i dopiero wtedy podmieniana w materiałach; stara jest zwalniana po podmianie.
     var H = window.__WYSPA_TEX_HI; if (!H || !R) return;
     var map = { sand_d: 'sand_d', sand_n: 'sand_n', sand_o: 'sand_r', rock_d: 'rock_d', rock_n: 'rock_n', rock_o: 'rock_r' }, keys = Object.keys(map), i = 0;
+    function swap(oldT, nt) { [sandMat, rockMat, tunMat].forEach(function (m) { if (!m) return; ['map', 'normalMap', 'roughnessMap', 'aoMap'].forEach(function (slot) { if (m[slot] === oldT) m[slot] = nt; }); }); }
     function next() {
       if (i >= keys.length) { window.__WYSPA_TEX_HI = null; return; }
-      var k = keys[i++], t = TXS[map[k]], img = new Image(); img.onload = function () {
-        var go = function () { t.dispose(); t.image = img; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.needsUpdate = true;
-          if (/_o$/.test(k)) { var m = k[0] === 's' ? sandMat : rockMat; [m, k[0] === 'r' ? tunMat : null].forEach(function (mm) { if (mm) { mm.aoMap = t; mm.aoMapIntensity = 1; mm.needsUpdate = true; } }); }
-          setTimeout(next, 60); };
+      var k = keys[i++], old = TXS[map[k]], img = new Image(); img.onload = function () {
+        var go = function () {
+          var nt = new T.Texture(img); nt.wrapS = nt.wrapT = T.RepeatWrapping; nt.repeat.copy(old.repeat); nt.colorSpace = old.colorSpace; nt.anisotropy = aniso; nt.generateMipmaps = true; nt.minFilter = T.LinearMipmapLinearFilter; nt.needsUpdate = true;
+          try { R.initTexture(nt); } catch (e) {}
+          if (/_o$/.test(k)) { var m = k[0] === 's' ? sandMat : rockMat; [m, k[0] === 'r' ? tunMat : null].forEach(function (mm) { if (mm) { mm.aoMap = nt; mm.aoMapIntensity = 1; mm.needsUpdate = true; } }); }
+          else swap(old, nt);
+          TXS[map[k]] = nt; if (!/_o$/.test(k)) setTimeout(function () { old.dispose(); }, 500);
+          setTimeout(next, 120); };
         if (img.decode) img.decode().then(go, go); else go();
       }; img.src = H[k];
     }
@@ -45,22 +52,36 @@
     o = opts; N = o.N; T = N.THREE; small = !!o.small; aniso = Math.max(1, o.aniso || 8);
     try {
       R = new T.WebGLRenderer({ canvas: o.canvas, antialias: o.msaa !== false, powerPreference: 'high-performance' });
+      o.canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); }, false); o.canvas.addEventListener('webglcontextrestored', function () { renderNow(); }, false); /* utrata kontekstu: przeglądarka go odtworzy, three.js wgra zasoby ponownie */
       aniso = Math.min(aniso, R.capabilities.getMaxAnisotropy()); R.setPixelRatio(o.dpr || (small ? 1.25 : Math.min(window.devicePixelRatio || 1, 2))); if (o.shadow) { R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; } R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 0.44; R.outputColorSpace = T.SRGBColorSpace;
       scene = new T.Scene(); scene.fog = new T.FogExp2(0xf0a068, 0.0034); FOG_W = new T.Color(0xf0a068); FOG_C = new T.Color(0xb4cad4);
       cam = new T.PerspectiveCamera(50, 1, 0.3, 30000); cam.position.set(0, 1.7, 90);
       buildSky(); buildWater(); buildIsland(); buildPalms(); buildMassif(); buildBungalows(); buildMotes(); buildDrop(); buildPhoto(); lights();
-      if (!small && o.post !== false) { comp = new N.EffectComposer(R); comp.addPass(new N.RenderPass(scene, cam)); bloom = new N.UnrealBloomPass(new T.Vector2(256, 256), 0.3, 0.7, 0.88); comp.addPass(bloom); comp.addPass(new N.OutputPass()); if (o.aa) comp.addPass(fxaaPass()); }
+      if (!small && o.post !== false) { comp = new N.EffectComposer(R); comp.addPass(new N.RenderPass(scene, cam)); comp.addPass(sanitizePass()); if (!(window.PS_CFG && PS_CFG.nobloom)) { bloom = new N.UnrealBloomPass(new T.Vector2(256, 256), 0.3, 0.7, 0.88); comp.addPass(bloom); } comp.addPass(new N.OutputPass()); if (o.aa) comp.addPass(fxaaPass()); }
       Y.resize(o.W, o.H); Y.ready = true; if (o.photoSize) Y.loadPhoto(o.photoSize);
     } catch (e) { Y.fail = true; if (window.console) console.warn('Zatoka 3D niedostępna', e); }
   };
-  Y.resize = function (w, h) { W = w; H = h; if (!R) return; R.setSize(w, h, false); cam.aspect = w / h; cam.fov = w / h < 0.9 ? 62 : 50; cam.updateProjectionMatrix(); if (comp) comp.setSize(w, h); layoutPhoto(); };
-  Y.setDpr = function (d) { if (!R) return; R.setPixelRatio(d); if (comp) comp.setPixelRatio(d); R.setSize(W, H, false); if (comp) comp.setSize(W, H); };
+  Y.resize = function (w, h) { W = w; H = h; if (!R) return; R.setSize(w, h, false); cam.aspect = w / h; cam.fov = w / h < 0.9 ? 62 : 50; cam.updateProjectionMatrix(); if (comp) comp.setSize(w, h); layoutPhoto(); renderNow(); };
+  function renderNow() { if (!Y.ready || !scene) return; try { if (comp) comp.render(); else R.render(scene, cam); } catch (e) {} } // zmiana rozmiaru czyści płótno: od razu rysujemy klatkę, żeby nie mignęła pusta
+  Y.setDpr = function (d) { if (!R) return; R.setPixelRatio(d); if (comp) comp.setPixelRatio(d); R.setSize(W, H, false); if (comp) comp.setSize(W, H); renderNow(); };
   Y.getDpr = function () { return R ? R.getPixelRatio() : 1; };
   Y.setProgress = function (p) { prog = Math.max(0, Math.min(1, p)); };
   Y.snap = function () { curP = prog; introT = 99; }; // natychmiastowe ustawienie kamery (testy)
   Y.pointer = function (x, y) { ptr.x = x * 2 - 1; ptr.y = y * 2 - 1; };
 
   /* ---------- wygładzanie krawędzi w post-processingu (renderer nie robi MSAA do bufora kompozytora): FXAA na obrazie po tonemappingu ---------- */
+  // PRZYCZYNA „mrygania na czarno”: UnrealBloomPass rozmywa bufor HDR; pojedyncze piksele NaN/Inf (bardzo jasne sprite'y addytywne, odbicia słońca) rozlewają się
+  // w blokach czerni na cały obszar. Ten przebieg przed bloomem obcina wartości (min/max odrzucają NaN i Inf, bez isnan, którego kompilatory D3D nie lubią) i jasność do bezpiecznego zakresu.
+  function sanitizePass() {
+    var scn = new T.Scene(), camO = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+    var mat = new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { tDiffuse: { value: null } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }',
+      fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); vec3 k = min(max(c.rgb, vec3(0.)), vec3(24.)); gl_FragColor = vec4(k, 1.); }' });
+    scn.add(new T.Mesh(g, mat)); scn.children[0].frustumCulled = false;
+    return { isPass: true, enabled: true, needsSwap: true, renderToScreen: false, setSize: function () {}, dispose: function () { g.dispose(); mat.dispose(); },
+      render: function (r, write, read) { mat.uniforms.tDiffuse.value = read.texture; r.setRenderTarget(write); r.render(scn, camO); } };
+  }
   function fxaaPass() {
     var scn = new T.Scene(), camO = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));

@@ -203,9 +203,10 @@
   function setPose() {
     var wave = Math.sin(gestT * 7);
     pose.RA = poseT.RA = 0.12; pose.LA = poseT.LA = -0.12; poseT.RF = 0; poseT.LF = 0;
-    if (gest === 'macha') { poseT.RA = 1.75; poseT.RF = wave * 0.5; }
-    else if (gest === 'wskazuje') { poseT.RA = 1.0; poseT.RF = 0.25; }
-    else if (gest === 'prezentuje') { poseT.RA = 0.75; poseT.LA = -0.75; }
+    // łagodniejsze kąty: ramię nie jest już wyciągane do skrajnej pozy, w której skórowanie rozciągało ramię i dłoń; lekko zgięty łokieć wygląda naturalnie
+    if (gest === 'macha') { poseT.RA = 1.45; poseT.RF = 0.35 + wave * 0.3; }
+    else if (gest === 'wskazuje') { poseT.RA = 0.7; poseT.RF = 0.35; }
+    else if (gest === 'prezentuje') { poseT.RA = 0.5; poseT.LA = -0.5; poseT.RF = 0.25; }
 
     if (gestT > 5.5 && gest !== 'idle') gest = 'idle';
   }

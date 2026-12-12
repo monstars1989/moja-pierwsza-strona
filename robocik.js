@@ -165,7 +165,7 @@
     if (id !== lastSec) { if (scrolling) { clearTimeout(settleT); settleT = setTimeout(function () { lastSec = id; say(id); }, 320); lastSec = id + '?'; } else { lastSec = id; say(id); } return; }
     if (spot) { // czy bieżące miejsce (robot + dymek) nadal jest wolne?
       var rb = boxSize(), zs = rects(), rr = { l: spot.x, t: spot.y, r: spot.x + rb.w, b: spot.y + rb.h }, bad = hitAny(rr, zs, 6);
-      if (!bad && spot.mode !== 'none' && bub.classList.contains('on')) { var bs = { w: bub.offsetWidth, h: bub.offsetHeight }, br = { l: spot.x + spot.bx, t: spot.y + spot.by, r: spot.x + spot.bx + bs.w, b: spot.y + spot.by + bs.h }; if (hitAny(br, zs, 4)) bub.classList.remove('on'); }
+      if (!bad && spot.mode !== 'none' && bub.classList.contains('on')) { var bs = { w: bub.offsetWidth, h: bub.offsetHeight }, br = { l: spot.x + spot.bx, t: spot.y + spot.by, r: spot.x + spot.bx + bs.w, b: spot.y + spot.by + bs.h }; if (hitAny(br, zs, 4) || br.t < 66 || br.b > innerHeight - 4 || br.l < 4 || br.r > innerWidth - 4) { bub.classList.remove('on'); if (!scrolling) { var rs2 = pickSpot(sec, G.line || ''); place(rs2, false); } } /* dymek nigdy nie jest ucięty przez brzeg ekranu */ }
       if (bad && !scrolling) { var res = pickSpot(sec, ''); place(res, false); }
       else if (bad && scrolling) bub.classList.remove('on');
     }
