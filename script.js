@@ -273,8 +273,8 @@
     for (var i = 0; i < robots.length; i++) {
       var r = robots[i], pc = r.piece; if (!pc || !pc.rc) continue;
       var rc = pc.rc, a = Math.sin(Math.PI * clamp01(pc.p)) * 0.9;
-      rx.setLineDash([6, 5]); rx.strokeStyle = rgba(r.c, a * 0.8 * lum); rx.lineWidth = 1.2; rx.strokeRect(rc.left, rc.top, rc.width, rc.height); rx.setLineDash([]);
-      if (r.st === 'work') { rx.strokeStyle = rgba(r.c, 0.6 * lum); rx.lineWidth = 1.4; rx.beginPath(); rx.moveTo(r.x, r.y + 12 * r.s); rx.lineTo(rc.left + rc.width / 2, rc.top + Math.min(rc.height, 60) / 2); rx.stroke(); }
+      rx.setLineDash([10, 7]); rx.lineDashOffset = -now * 0.02; rx.strokeStyle = rgba('fx1', a * 0.7 * lum); rx.lineWidth = 1; rx.strokeRect(Math.round(rc.left) + 0.5, Math.round(rc.top) + 0.5, Math.round(rc.width), Math.round(rc.height)); rx.setLineDash([]); rx.lineDashOffset = 0; /* czysty cienki obrys, bez rozmycia */
+      if (r.st === 'work') { rx.setLineDash([8, 6]); rx.lineDashOffset = -now * 0.04; rx.strokeStyle = rgba('fx1', 0.55 * lum); rx.lineWidth = 1; rx.beginPath(); rx.moveTo(r.x, r.y + 12 * r.s); rx.lineTo(rc.left + rc.width / 2, rc.top + Math.min(rc.height, 60) / 2); rx.stroke(); rx.setLineDash([]); rx.lineDashOffset = 0; }
     }
     rx.shadowBlur = 0;
     rx.globalCompositeOperation = dark ? 'lighter' : 'source-over';
@@ -373,10 +373,13 @@
       f = fighters[i]; var col = RGB[f.team ? 'fx2' : 'fx1'];
       rx.strokeStyle = col; rx.lineWidth = 1.4;
       for (j = 0; j < 6; j++) { rx.globalAlpha = (1 - j / 6) * 0.45 * lum; rx.beginPath(); rx.moveTo(f.trail[j * 2], f.trail[j * 2 + 1]); rx.lineTo(f.trail[j * 2 + 2], f.trail[j * 2 + 3]); rx.stroke(); }
-      rx.save(); rx.globalAlpha = lum; rx.translate(f.x, f.y); rx.rotate(f.hd); rx.scale(f.s, f.s);
-      rx.fillStyle = dark ? '#0b1428' : '#ffffff'; rx.beginPath(); rx.moveTo(9, 0); rx.lineTo(-6, 6); rx.lineTo(-3, 0); rx.lineTo(-6, -6); rx.closePath(); rx.fill(); rx.stroke();
-      rx.fillStyle = col; rx.beginPath(); rx.arc(1, 0, 2, 0, TAU); rx.fill();
-      rx.fillStyle = RGB.fx4; rx.globalAlpha = (0.5 + 0.4 * Math.sin(now * 0.05 + f.x)) * lum; rx.beginPath(); rx.arc(-6, 0, 2.6, 0, TAU); rx.fill();
+      rx.save(); rx.globalAlpha = lum; rx.translate(f.x, f.y + Math.sin(now * 0.004 + f.x * 0.05) * 1.6); rx.rotate(Math.max(-0.35, Math.min(0.35, f.vx * 0.0016))); rx.scale(f.s * 1.45, f.s * 1.45);
+      // okrągły latający robot jak mini-drony 3D: ciemny sześciokątny pancerz, jasny świecący rdzeń, cyjanowy pierścień, poświata w kolorze drużyny
+      rx.globalAlpha = 0.3 * lum; rx.fillStyle = col; rx.beginPath(); rx.arc(0, 0, 14, 0, TAU); rx.fill(); rx.globalAlpha = lum;
+      var bg = rx.createRadialGradient(-3, -4, 1, 0, 0, 10); bg.addColorStop(0, '#4a6286'); bg.addColorStop(1, '#16233a'); rx.fillStyle = bg; rx.beginPath(); rx.arc(0, 0, 9, 0, TAU); rx.fill();
+      rx.strokeStyle = '#3fd8ff'; rx.lineWidth = 1.1; rx.beginPath(); for (var hk = 0; hk < 6; hk++) { var ha = hk * Math.PI / 3 + now * 0.0015; rx.lineTo(Math.cos(ha) * 7, Math.sin(ha) * 7); } rx.closePath(); rx.stroke();
+      var cg = rx.createRadialGradient(0, 0, 0, 0, 0, 5); cg.addColorStop(0, '#ffffff'); cg.addColorStop(0.5, '#bff8ff'); cg.addColorStop(1, 'rgba(63,216,255,0)'); rx.fillStyle = cg; rx.beginPath(); rx.arc(0, 0, 5, 0, TAU); rx.fill();
+      rx.strokeStyle = col; rx.lineWidth = 1; rx.globalAlpha = 0.85 * lum; rx.beginPath(); rx.ellipse(0, 0, 12, 3.4, 0, 0, TAU); rx.stroke();
       rx.restore();
       if (f.lock > 0) { var b = 13 * f.s; rx.strokeStyle = RGB.fx3; rx.globalAlpha = Math.min(1, f.lock * 4) * lum; rx.lineWidth = 1.2; rx.beginPath(); rx.moveTo(f.x - b, f.y - b + 5); rx.lineTo(f.x - b, f.y - b); rx.lineTo(f.x - b + 5, f.y - b); rx.moveTo(f.x + b - 5, f.y - b); rx.lineTo(f.x + b, f.y - b); rx.lineTo(f.x + b, f.y - b + 5); rx.moveTo(f.x + b, f.y + b - 5); rx.lineTo(f.x + b, f.y + b); rx.lineTo(f.x + b - 5, f.y + b); rx.moveTo(f.x - b + 5, f.y + b); rx.lineTo(f.x - b, f.y + b); rx.lineTo(f.x - b, f.y + b - 5); rx.stroke(); }
     }
@@ -453,6 +456,7 @@
     if (!GL) return;
     GL.ren.setPixelRatio(GLDPR); GL.ren.setSize(W, H, false);
     GL.cam.aspect = W / H; GL.cam.position.z = (H / 2) / Math.tan(15 * Math.PI / 180); GL.cam.updateProjectionMatrix();
+    GL.ren.render(GL.sc, GL.cam); /* czyszczenie płótna przy zmianie rozmiaru: od razu nowa klatka, bez mignięcia */
   }
   function initGL() {
     if (reduce || !window.Nano || GL) return;
@@ -506,7 +510,7 @@
     };
     var n = CFG.swarm;
     for (var j = 0; j < n; j++) {
-      var m = miniFactory(); m.scale.setScalar(16 + rnd() * 8); m.visible = false; GL.sc.add(m);
+      var m = miniFactory(); m.scale.setScalar(small ? 15 + rnd() * 7 : 22 + rnd() * 12); /* większe i wyraźniejsze nanoboty */ m.visible = false; GL.sc.add(m);
       swarm.push({ g: m, base: m.scale.x, k: 1, sx: 0, sy: 0, rad: 14, th: rnd() * TAU, w: (0.25 + rnd() * 0.5) * (rnd() < 0.5 ? 1 : -1), k: 0.8 + rnd() * 0.75, incl: (rnd() - 0.5) * 1.2, roll: (rnd() - 0.5) * 1.6 });
     }
   }
@@ -576,7 +580,7 @@
     var poster = desktopBg ? 'assets/wideo/mozg-poster-1600.webp' : 'assets/wideo/mozg-poster-800.webp';
     bgEl.style.setProperty('--bgposter', 'url(' + poster + ')');
     if (!bgWant || reduce || !bgv) return;
-    var src = CFG.video === '1440' ? 'assets/wideo/mozg-1440.mp4' : 'assets/wideo/mozg-1080.mp4';
+    var src = CFG.video === '1440' ? 'assets/wideo/mozg-1440.mp4' : (innerWidth < 1300 || CFG.tier === 'sredni' ? 'assets/wideo/mozg-720.mp4' : 'assets/wideo/mozg-1080.mp4'); // natywne źródła (720p/1080p), 1440 = przeskalowane w dół z 4K, bez rozciągania małego filmu
     if (bgv.getAttribute('src') !== src) { bgEl.classList.remove('vid'); bgv.src = src; }
     var pr = bgv.play(); if (pr && pr.catch) pr.catch(function () {});
   }

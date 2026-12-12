@@ -22,14 +22,21 @@
   }
   /* Doładowanie tekstur w wyższej rozdzielczości (2k/4k Poly Haven, CC0): scena rusza od razu z wbudowanym 1k, potem obrazy są podmieniane w miejscu */
   Y.upgrade = function () {
+    // PRZYCZYNA „mrygania na czarno”: wcześniej tekstura była najpierw dispose(), a dopiero potem dostawała nowy obraz 2k/4k – przez kilka klatek GPU
+    // pokazywał czarne bloki. Teraz nowa tekstura jest wgrywana do GPU z wyprzedzeniem (initTexture) i dopiero wtedy podmieniana w materiałach; stara jest zwalniana po podmianie.
     var H = window.__WYSPA_TEX_HI; if (!H || !R) return;
     var map = { sand_d: 'sand_d', sand_n: 'sand_n', sand_o: 'sand_r', rock_d: 'rock_d', rock_n: 'rock_n', rock_o: 'rock_r' }, keys = Object.keys(map), i = 0;
+    function swap(oldT, nt) { [sandMat, rockMat, tunMat].forEach(function (m) { if (!m) return; ['map', 'normalMap', 'roughnessMap', 'aoMap'].forEach(function (slot) { if (m[slot] === oldT) m[slot] = nt; }); }); }
     function next() {
       if (i >= keys.length) { window.__WYSPA_TEX_HI = null; return; }
-      var k = keys[i++], t = TXS[map[k]], img = new Image(); img.onload = function () {
-        var go = function () { t.dispose(); t.image = img; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.needsUpdate = true;
-          if (/_o$/.test(k)) { var m = k[0] === 's' ? sandMat : rockMat; [m, k[0] === 'r' ? tunMat : null].forEach(function (mm) { if (mm) { mm.aoMap = t; mm.aoMapIntensity = 1; mm.needsUpdate = true; } }); }
-          setTimeout(next, 60); };
+      var k = keys[i++], old = TXS[map[k]], img = new Image(); img.onload = function () {
+        var go = function () {
+          var nt = new T.Texture(img); nt.wrapS = nt.wrapT = T.RepeatWrapping; nt.repeat.copy(old.repeat); nt.colorSpace = old.colorSpace; nt.anisotropy = aniso; nt.generateMipmaps = true; nt.minFilter = T.LinearMipmapLinearFilter; nt.needsUpdate = true;
+          try { R.initTexture(nt); } catch (e) {}
+          if (/_o$/.test(k)) { var m = k[0] === 's' ? sandMat : rockMat; [m, k[0] === 'r' ? tunMat : null].forEach(function (mm) { if (mm) { mm.aoMap = nt; mm.aoMapIntensity = 1; mm.needsUpdate = true; } }); }
+          else swap(old, nt);
+          TXS[map[k]] = nt; if (!/_o$/.test(k)) setTimeout(function () { old.dispose(); }, 500);
+          setTimeout(next, 120); };
         if (img.decode) img.decode().then(go, go); else go();
       }; img.src = H[k];
     }
@@ -45,22 +52,36 @@
     o = opts; N = o.N; T = N.THREE; small = !!o.small; aniso = Math.max(1, o.aniso || 8);
     try {
       R = new T.WebGLRenderer({ canvas: o.canvas, antialias: o.msaa !== false, powerPreference: 'high-performance' });
+      o.canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); }, false); o.canvas.addEventListener('webglcontextrestored', function () { renderNow(); }, false); /* utrata kontekstu: przeglądarka go odtworzy, three.js wgra zasoby ponownie */
       aniso = Math.min(aniso, R.capabilities.getMaxAnisotropy()); R.setPixelRatio(o.dpr || (small ? 1.25 : Math.min(window.devicePixelRatio || 1, 2))); if (o.shadow) { R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; } R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 0.44; R.outputColorSpace = T.SRGBColorSpace;
       scene = new T.Scene(); scene.fog = new T.FogExp2(0xf0a068, 0.0034); FOG_W = new T.Color(0xf0a068); FOG_C = new T.Color(0xb4cad4);
       cam = new T.PerspectiveCamera(50, 1, 0.3, 30000); cam.position.set(0, 1.7, 90);
       buildSky(); buildWater(); buildIsland(); buildPalms(); buildMassif(); buildBungalows(); buildMotes(); buildDrop(); buildPhoto(); lights();
-      if (!small && o.post !== false) { comp = new N.EffectComposer(R); comp.addPass(new N.RenderPass(scene, cam)); bloom = new N.UnrealBloomPass(new T.Vector2(256, 256), 0.3, 0.7, 0.88); comp.addPass(bloom); comp.addPass(new N.OutputPass()); if (o.aa) comp.addPass(fxaaPass()); }
+      if (!small && o.post !== false) { comp = new N.EffectComposer(R); comp.addPass(new N.RenderPass(scene, cam)); comp.addPass(sanitizePass()); if (!(window.PS_CFG && PS_CFG.nobloom)) { bloom = new N.UnrealBloomPass(new T.Vector2(256, 256), 0.3, 0.7, 0.88); comp.addPass(bloom); } comp.addPass(new N.OutputPass()); if (o.aa) comp.addPass(fxaaPass()); }
       Y.resize(o.W, o.H); Y.ready = true; if (o.photoSize) Y.loadPhoto(o.photoSize);
     } catch (e) { Y.fail = true; if (window.console) console.warn('Zatoka 3D niedostępna', e); }
   };
-  Y.resize = function (w, h) { W = w; H = h; if (!R) return; R.setSize(w, h, false); cam.aspect = w / h; cam.fov = w / h < 0.9 ? 62 : 50; cam.updateProjectionMatrix(); if (comp) comp.setSize(w, h); layoutPhoto(); };
-  Y.setDpr = function (d) { if (!R) return; R.setPixelRatio(d); if (comp) comp.setPixelRatio(d); R.setSize(W, H, false); if (comp) comp.setSize(W, H); };
+  Y.resize = function (w, h) { W = w; H = h; if (!R) return; R.setSize(w, h, false); cam.aspect = w / h; cam.fov = w / h < 0.9 ? 62 : 50; cam.updateProjectionMatrix(); if (comp) comp.setSize(w, h); layoutPhoto(); renderNow(); };
+  function renderNow() { if (!Y.ready || !scene) return; try { if (comp) comp.render(); else R.render(scene, cam); } catch (e) {} } // zmiana rozmiaru czyści płótno: od razu rysujemy klatkę, żeby nie mignęła pusta
+  Y.setDpr = function (d) { if (!R) return; R.setPixelRatio(d); if (comp) comp.setPixelRatio(d); R.setSize(W, H, false); if (comp) comp.setSize(W, H); renderNow(); };
   Y.getDpr = function () { return R ? R.getPixelRatio() : 1; };
   Y.setProgress = function (p) { prog = Math.max(0, Math.min(1, p)); };
   Y.snap = function () { curP = prog; introT = 99; }; // natychmiastowe ustawienie kamery (testy)
   Y.pointer = function (x, y) { ptr.x = x * 2 - 1; ptr.y = y * 2 - 1; };
 
   /* ---------- wygładzanie krawędzi w post-processingu (renderer nie robi MSAA do bufora kompozytora): FXAA na obrazie po tonemappingu ---------- */
+  // PRZYCZYNA „mrygania na czarno”: UnrealBloomPass rozmywa bufor HDR; pojedyncze piksele NaN/Inf (bardzo jasne sprite'y addytywne, odbicia słońca) rozlewają się
+  // w blokach czerni na cały obszar. Ten przebieg przed bloomem obcina wartości (min/max odrzucają NaN i Inf, bez isnan, którego kompilatory D3D nie lubią) i jasność do bezpiecznego zakresu.
+  function sanitizePass() {
+    var scn = new T.Scene(), camO = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+    var mat = new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { tDiffuse: { value: null } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }',
+      fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); vec3 k = min(max(c.rgb, vec3(0.)), vec3(24.)); gl_FragColor = vec4(k, 1.); }' });
+    scn.add(new T.Mesh(g, mat)); scn.children[0].frustumCulled = false;
+    return { isPass: true, enabled: true, needsSwap: true, renderToScreen: false, setSize: function () {}, dispose: function () { g.dispose(); mat.dispose(); },
+      render: function (r, write, read) { mat.uniforms.tDiffuse.value = read.texture; r.setRenderTarget(write); r.render(scn, camO); } };
+  }
   function fxaaPass() {
     var scn = new T.Scene(), camO = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
@@ -116,6 +137,13 @@
   function buildWater() {
     water = new N.Water(new T.PlaneGeometry(30000, 30000), { textureWidth: small ? 256 : 512, textureHeight: small ? 256 : 512, waterNormals: loadTex('water_n', false, 1), sunDirection: sun.clone().normalize(), sunColor: 0xffa060, waterColor: 0x0a96a4, distortionScale: 2.4, fog: true, alpha: 1 });
     water.rotation.x = -Math.PI / 2; water.material.uniforms.size.value = 3.6; scene.add(water);
+    // laguna za wylotem (nastrój płycizn Malediwów): turkus przechodzący z odległością w lazur, kaustyki, Fresnel wody (rf0 ok. 0,035 zamiast 0,3):
+    // patrząc w dół woda jest przejrzysta i turkusowa, lustrem nieba staje się dopiero pod małym kątem
+    var wf = water.material.fragmentShader, wf0 = wf;
+    wf = wf.replace('void main() {', 'float lh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} float ln(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(lh(i),lh(i+vec2(1,0)),f.x),mix(lh(i+vec2(0,1)),lh(i+vec2(1,1)),f.x),f.y);}\n float lcaus(vec2 p, float t){ float a=ln(p+vec2(t*.31,t*.17)), b=ln(p*1.63-vec2(t*.23,-t*.29)+3.1), c=ln(p*2.71+vec2(-t*.19,t*.21)+7.7); float v=1.-abs(a+b*.72-c*.95-.38); return pow(clamp(v,0.,1.),' + (small ? '7.' : '9.') + '); }\nvoid main() {')
+      .replace('float rf0 = 0.3;', 'float lagK = smoothstep(-64.0, -80.0, worldPosition.z); float rf0 = mix(0.3, 0.035, lagK);')
+      .replace('vec3 scatter = max( 0.0, dot( surfaceNormal, eyeDirection ) ) * waterColor;', 'vec3 scatter = max( 0.0, dot( surfaceNormal, eyeDirection ) ) * waterColor;\n if (lagK > 0.001) { vec2 cp = worldPosition.xz * 0.42 + surfaceNormal.xz * 0.6; float cs = lcaus(cp, time * 0.9) + 0.55 * lcaus(cp * 1.9 + 4.0, time * 1.2); float dd = smoothstep(6.0, 90.0, distance); vec3 lag = mix(vec3(0.34, 0.95, 0.86), vec3(0.03, 0.48, 0.74), dd) * (0.62 + 0.38 * theta) + vec3(1.0, 0.96, 0.82) * cs * (1.0 - dd) * 0.55; scatter = mix(scatter, lag, lagK); }');
+    if (wf !== wf0 && wf.indexOf('lcaus(cp') > 0 && wf.indexOf('float lagK') > 0) { water.material.fragmentShader = wf; water.material.needsUpdate = true; }
   }
 
   /* ---------- wyspa z piasku + płycizna z pianą ---------- */
@@ -140,6 +168,12 @@
 
   /* ---------- masyw skalny z jaskinią i tunelem ---------- */
   function fbm3(x, y, z) { return fbm(x + y * 0.7, z + y * 1.3); }
+  function smoothNormals(g) { // uśrednia normalne wierzchołków w tym samym miejscu (gładka skała zamiast płaskich ścianek)
+    var p = g.attributes.position, n = g.attributes.normal, acc = {}, keys = new Array(p.count), i, k, a;
+    for (i = 0; i < p.count; i++) { k = Math.round(p.getX(i) * 1e4) + '_' + Math.round(p.getY(i) * 1e4) + '_' + Math.round(p.getZ(i) * 1e4); keys[i] = k; a = acc[k] || (acc[k] = [0, 0, 0]); a[0] += n.getX(i); a[1] += n.getY(i); a[2] += n.getZ(i); }
+    for (i = 0; i < p.count; i++) { a = acc[keys[i]]; var l = Math.hypot(a[0], a[1], a[2]) || 1; n.setXYZ(i, a[0] / l, a[1] / l, a[2] / l); }
+    n.needsUpdate = true;
+  }
   function rockGeo(r, seed, moss) {
     var g = new T.IcosahedronGeometry(r, small ? 8 : 14), p = g.attributes.position, col = new Float32Array(p.count * 3), uv = new Float32Array(p.count * 2), v = new T.Vector3(), i;
     for (i = 0; i < p.count; i++) {
@@ -149,7 +183,7 @@
       var k = 1 + (big - 0.5) * 0.95 + ridge * 0.3 + (fine - 0.5) * 0.12 + terr * 0.18;
       v.multiplyScalar(r * k); p.setXYZ(i, v.x, v.y, v.z);
     }
-    g.computeVertexNormals(); var nrm = g.attributes.normal;
+    g.computeVertexNormals(); smoothNormals(g); var nrm = g.attributes.normal;
     for (i = 0; i < p.count; i++) {
       var up = nrm.getY(i), px = p.getX(i), py = p.getY(i), pz = p.getZ(i), crev = fbm3(px * 0.7 + seed, py * 0.7, pz * 0.7), mm = moss ? Math.max(0, Math.min(1, (up - 0.1) * 3.2 + (fbm3(px * 0.9 + seed, py * 0.5, pz * 0.9) - 0.5) * 1.1)) : 0, dk = 0.75 + 0.4 * crev;
       col[i * 3] = dk * (1 - mm * 0.62); col[i * 3 + 1] = dk * (1 - mm * 0.1); col[i * 3 + 2] = dk * (1 - mm * 0.68);
@@ -159,10 +193,11 @@
   }
 
   var TUN = { r: 3.7, y: 3.1, z0: 7, z1: -64 };
-  function tunR(a, zl) { var c = Math.cos(a), sn = Math.sin(a); return TUN.r + (fbm3(c * 1.5 + 3, sn * 1.5, zl * 0.25) - 0.5) * 1.8 + (fbm3(c * 4, sn * 4, zl * 0.9) - 0.5) * 0.55 + (fbm3(c * 10, sn * 10, zl * 2.2) - 0.5) * 0.18; }
+  function tunFlare(a, zl) { var h = (TUN.z0 - TUN.z1) / 2, u = Math.max(0, Math.min(1, (zl - (h - 7)) / 7)); return u * u * (1.5 + 1.0 * fbm3(Math.cos(a) * 1.3 + 7, Math.sin(a) * 1.3, 2)) * (function (x) { x = Math.max(0, Math.min(1, (x + 0.55) / 0.75)); return x * x * (3 - 2 * x); })(Math.sin(a)); } // lejek wlotu (dół mniej, żeby nie wchodził w wodę)
+  function tunR(a, zl) { var c = Math.cos(a), sn = Math.sin(a); return tunFlare(a, zl) + TUN.r + (fbm3(c * 1.5 + 3, sn * 1.5, zl * 0.25) - 0.5) * 1.8 + (fbm3(c * 4, sn * 4, zl * 0.9) - 0.5) * 0.55 + (fbm3(c * 10, sn * 10, zl * 2.2) - 0.5) * 0.18; }
   function tunnelTable() { // tekstura promienia tunelu (kąt × z): skały są wycinane w shaderze od środka tunelu, więc nie wystają w ściany i nie ma szczelin
     var NA = 512, NZ = 256, d = new Uint8Array(NA * NZ * 4), len = TUN.z0 - TUN.z1, i, j;
-    for (j = 0; j < NZ; j++) for (i = 0; i < NA; i++) { var a = (i / (NA - 1) - 0.5) * TAU, r = tunR(a, (j / (NZ - 1) - 0.5) * len), k = (j * NA + i) * 4; d[k] = Math.max(0, Math.min(255, Math.round((r - 1.5) / 4 * 255))); d[k + 3] = 255; }
+    for (j = 0; j < NZ; j++) for (i = 0; i < NA; i++) { var a = (i / (NA - 1) - 0.5) * TAU, r = tunR(a, (j / (NZ - 1) - 0.5) * len), k = (j * NA + i) * 4; d[k] = Math.max(0, Math.min(255, Math.round((r - 1.5) / 8 * 255))); d[k + 3] = 255; }
     var t = new T.DataTexture(d, NA, NZ, T.RGBAFormat); t.wrapS = T.RepeatWrapping; t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; return t;
   }
   function buildMassif() {
@@ -172,22 +207,22 @@
       sh.uniforms.uTun = { value: tunTex }; sh.uniforms.uTz = { value: new T.Vector3(tz0, tzl, tyy) };
       sh.vertexShader = 'varying vec3 vWp;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = 'varying vec3 vWp; uniform sampler2D uTun; uniform vec3 uTz;\n' + sh.fragmentShader
-        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n { float tz = (vWp.z - uTz.x) / uTz.y; if (tz > 0.0 && tz < 1.0) { vec2 q = vWp.xy - vec2(0.0, uTz.z); float rr = 1.5 + texture2D(uTun, vec2(atan(q.y, q.x) / 6.2831853 + 0.5, tz)).r * 4.0; if (length(q) < rr + 0.16) discard; } }')
-        .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3,.59,.11))), diffuseColor.rgb, .6);');
+        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n float tunAO = 1.0; { float tz = (vWp.z - uTz.x) / uTz.y; vec2 q = vWp.xy - vec2(0.0, uTz.z); float rr = 1.5 + texture2D(uTun, vec2(atan(q.y, q.x) / 6.2831853 + 0.5, clamp(tz, 0.002, 0.998))).r * 8.0; float ed = length(q) - rr; if (tz > 0.0 && tz < 1.0 && ed < 0.04) discard; if (tz >= 1.0 && ed < 0.04 && vWp.z - uTz.x - uTz.y < 5.0) discard; /* przed ścianą otwór ciągnie się dalej: bryły wokół wlotu nie zasłaniają przejścia */ float near = smoothstep(uTz.y + 4.0, uTz.y - 1.0, vWp.z - uTz.x) * step(-0.2, tz); tunAO = mix(1.0, mix(.3, 1., smoothstep(0.0, 3.6, ed)), near * step(0.9, tz) + (1. - step(0.9, tz)) * step(0.0, tz)); }')
+        .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3,.59,.11))), diffuseColor.rgb, .6) * tunAO; /* AO przy krawędzi wlotu: skała ciemnieje ku otworowi */');
     };
     // tunel: wnętrze (BackSide), woda płynie dalej pod nim
     var len = TUN.z0 - TUN.z1, RS = small ? 36 : 64, tg = new T.CylinderGeometry(TUN.r, TUN.r, len, RS, small ? 60 : 140, true), p, i, col, uv;
     tg.rotateX(Math.PI / 2); p = tg.attributes.position; col = new Float32Array(p.count * 3); uv = new Float32Array(p.count * 2);
     for (i = 0; i < p.count; i++) {
       var x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(y, x), rr = tunR(a, z);
-      p.setXYZ(i, Math.cos(a) * rr, Math.sin(a) * rr, z); var zz = z + len / 2, moss = Math.max(0, 1 - Math.abs(zz) / 10) * 0.7 + Math.max(0, 1 - Math.abs(zz - len) / 8) * 0.5, dk = 0.55 + 0.4 * fbm3(Math.cos(a) * 2.5 + 9, Math.sin(a) * 2.5, z * 0.5);
-      col[i * 3] = dk * 0.9 - moss * 0.2; col[i * 3 + 1] = dk * 1.0 + moss * 0.12; col[i * 3 + 2] = dk * 1.04 - moss * 0.18; /* chłodny szaro-niebieski kamień z zielonym mchem */ uv[i * 2] = (i % (RS + 1)) / RS * 21; uv[i * 2 + 1] = z * 0.42;
+      p.setXYZ(i, Math.cos(a) * rr, Math.sin(a) * rr, z); var zz = z + len / 2, moss = Math.max(0, 1 - Math.abs(zz) / 10) * 0.7 + 0 * Math.max(0, 1 - Math.abs(zz - len) / 8), dk = 0.55 + 0.4 * fbm3(Math.cos(a) * 2.5 + 9, Math.sin(a) * 2.5, z * 0.5);
+      var mz = Math.max(0, Math.min(1, (z - (len / 2 - 10)) / 9.5)); dk = dk + (0.95 - dk) * mz * 0.6; col[i * 3] = dk * (0.9 + 0.1 * mz) - moss * 0.2; col[i * 3 + 1] = dk * 1.0 + moss * 0.12; col[i * 3 + 2] = dk * (1.04 - 0.08 * mz) - moss * 0.18; /* chłodny szaro-niebieski kamień z zielonym mchem */ uv[i * 2] = (i % (RS + 1)) / RS * 21; uv[i * 2 + 1] = z * 0.42;
     }
     tg.setAttribute('color', new T.BufferAttribute(col, 3)); tg.setAttribute('uv', new T.BufferAttribute(uv, 2)); tg.computeVertexNormals();
     tunMat = new T.MeshStandardMaterial({ map: rm.map, normalMap: rm.normalMap, roughnessMap: rm.roughnessMap, roughness: 1, vertexColors: true, side: T.BackSide, envMapIntensity: 0.4, color: 0xdceaf0, normalScale: new T.Vector2(2.4, 2.4) });
     tunMat.userData.uIn = { value: 0 };
     tunMat.onBeforeCompile = function (sh) { // wilgoć i połysk przy wodzie + kaustyki z odbicia wody na ścianach
-      sh.uniforms.uT = uTime; sh.uniforms.uIn = tunMat.userData.uIn; sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float g0 = dot(diffuseColor.rgb, vec3(.3,.59,.11)); diffuseColor.rgb = mix(vec3(g0), diffuseColor.rgb, .1) * vec3(.9, 1., 1.06);\n float d1 = cn(vWp.xy * 2.2 + vWp.z * .5), d2 = cn(vWp.zy * 5.3 + 3.1), d3 = cn(vWp.xz * 13. + vWp.y * 3.), crk = pow(1. - abs(2. * cn(vWp.zy * 1.7 + vWp.x * .9) - 1.), 16.), crk2 = pow(1. - abs(2. * cn(vWp.xy * 3.4 + vWp.z) - 1.), 22.);\n diffuseColor.rgb *= (.72 + .55 * d1) * (.86 + .3 * d2) * (.92 + .16 * d3) * (1. - crk * .6 - crk2 * .35); /* szum wielowarstwowy, spękania i ciemniejsze zagłębienia (AO) */').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directDiffuse *= vec3(.42, .56, .66); reflectedLight.directSpecular *= vec3(.6, .72, .8); reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(.13, .26, .3) * (.55 + .45 * smoothstep(3.4, .2, vWp.y));');
+      sh.uniforms.uT = uTime; sh.uniforms.uIn = tunMat.userData.uIn; sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float g0 = dot(diffuseColor.rgb, vec3(.3,.59,.11)); diffuseColor.rgb = mix(vec3(g0), diffuseColor.rgb, .1) * vec3(.9, 1., 1.06);\n float d1 = cn(vWp.xy * 2.2 + vWp.z * .5), d2 = cn(vWp.zy * 5.3 + 3.1), d3 = cn(vWp.xz * 13. + vWp.y * 3.), crk = pow(1. - abs(2. * cn(vWp.zy * 1.7 + vWp.x * .9) - 1.), 16.), crk2 = pow(1. - abs(2. * cn(vWp.xy * 3.4 + vWp.z) - 1.), 22.);\n diffuseColor.rgb *= (.72 + .55 * d1) * (.86 + .3 * d2) * (.92 + .16 * d3) * (1. - crk * .6 - crk2 * .35); /* szum wielowarstwowy, spękania i ciemniejsze zagłębienia (AO) */\n float mouth = smoothstep(' + (TUN.z0 - 10).toFixed(1) + ', ' + (TUN.z0 - 0.5).toFixed(1) + ', vWp.z); vec3 tw = texture2D(map, vMapUv).rgb * vec3(2.2, 1.9, 1.6); tw = mix(vec3(dot(tw, vec3(.3,.59,.11))), tw, .6) * (.86 + .28 * d1); diffuseColor.rgb = mix(diffuseColor.rgb, tw, mouth * .85); /* przy wlocie kolor i ton jak skała klifu: brak szwu materiału */\n diffuseColor.rgb *= mix(.55, 1., smoothstep(' + (TUN.z0 - 26).toFixed(1) + ', ' + (TUN.z0 - 3).toFixed(1) + ', vWp.z)) * mix(1., .78, smoothstep(' + (TUN.z0 - 3).toFixed(1) + ', ' + (TUN.z0 - 9).toFixed(1) + ', vWp.z) * smoothstep(' + (TUN.z0 - 20).toFixed(1) + ', ' + (TUN.z0 - 9).toFixed(1) + ', vWp.z)); /* AO: głębiej ciemniej, pierścień cienia tuż za krawędzią */').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n float mo2 = smoothstep(' + (TUN.z0 - 10).toFixed(1) + ', ' + (TUN.z0 - 0.5).toFixed(1) + ', vWp.z); reflectedLight.directDiffuse *= mix(vec3(.42, .56, .66), vec3(1.), mo2); reflectedLight.directSpecular *= mix(vec3(.6, .72, .8), vec3(.5), mo2); reflectedLight.indirectDiffuse *= 1. + mo2 * 1.5; vec3 warm = mix(vec3(1.), vec3(1.16, .56, .32), mo2) * mix(.42, 1., smoothstep(' + (TUN.z0 - 0.1).toFixed(1) + ', ' + (TUN.z0 - 3.6).toFixed(1) + ', vWp.z)); reflectedLight.directDiffuse *= warm * (1. - mo2 * .5); reflectedLight.indirectDiffuse *= warm; /* przy wlocie ton i światło jak ściana klifu (ciepły zachód), ciemniejsza fuga przy samej krawędzi */ reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(.13, .26, .3) * (.55 + .45 * smoothstep(3.4, .2, vWp.y));');
       sh.vertexShader = 'varying vec3 vWp;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = 'varying vec3 vWp; uniform float uT; uniform float uIn;\n float ch(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} float cn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(ch(i),ch(i+vec2(1,0)),f.x),mix(ch(i+vec2(0,1)),ch(i+vec2(1,1)),f.x),f.y);}\n float caus(vec2 p){ float a=cn(p+uT*.35), b=cn(p*1.7-uT*.27+3.1), c=cn(p*2.9+uT*.2+7.7); float v=1.-abs(a+b*.7-c*.9); return pow(clamp(v,0.,1.),9.); }\n' + sh.fragmentShader
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n float wet = 1.0 - smoothstep(0.3, 2.8, vWp.y); roughnessFactor = mix(roughnessFactor, 0.1, wet * 0.9); roughnessFactor = mix(roughnessFactor, 0.14, smoothstep(.55, .8, cn(vWp.zy * 2.6 + vWp.x)) * .8);')
@@ -202,18 +237,32 @@
       [-9.5, 5, -62.5, 3.6, 4.2, 3.4, 16], [9.5, 5, -62.5, 3.6, 4.2, 3.4, 17], [0, 12.8, -63, 6.5, 3.6, 3.6, 18],
       [-26, 10, 3, 11, 13, 10, 19], [27, 9, -1, 12, 12, 11, 20], [-36, 6, -22, 11, 10, 14, 21], [36, 6, -30, 11, 10, 14, 22], [-24, 5, 14, 6, 6, 5, 23], [25, 4, 13, 5, 5, 5, 24]
     ];
+    for (var ra = -40; ra <= 220; ra += 18) { var rad = ra * Math.PI / 180, rs = 3.4 + 0.9 * Math.abs(Math.sin(ra * 1.7)), rimR = tunR(rad, (TUN.z0 - TUN.z1) / 2) + rs * 0.85; R2.push([Math.cos(rad) * rimR, TUN.y + Math.sin(rad) * rimR, TUN.z0 - 0.3 + 0.4 * Math.sin(ra), rs, rs * 0.95, 2.4, 41 + ra / 18, 1]); } // pierścień brył wokół wlotu: krawędź lejka jest zawsze schowana w skale
     var dummy = new T.Object3D(), veg = [], vc = 0;
     R2.forEach(function (s) {
       var gm = rockGeo(1, s[6] * 3.1, true), m = new T.Mesh(gm, rm); m.scale.set(s[3], s[4], s[5]); m.position.set(s[0], s[1], s[2]); m.rotation.y = s[6]; m.castShadow = m.receiveShadow = !!o.shadow; scene.add(m);
-      if (true) { // roślinność na wierzchu: krzaki i paprocie z liści palm w małej skali
+      if (!s[7]) { // roślinność na wierzchu (bez pierścienia wokół wlotu: tam tylko pnącza): krzaki i paprocie z liści palm w małej skali
         m.updateMatrixWorld(true); var pos = gm.attributes.position, nrm = gm.attributes.normal, n = 0, tries = 0, wv = new T.Vector3();
         while (n < (small ? 4 : 9) && tries++ < 600) { var ix = (rnd() * pos.count) | 0; if (nrm.getY(ix) < 0.6) continue; wv.fromBufferAttribute(pos, ix).applyMatrix4(m.matrixWorld); if (wv.z < 9 && wv.z > -67 && Math.hypot(wv.x, wv.y - TUN.y) < tunR(Math.atan2(wv.y - TUN.y, wv.x), wv.z - (TUN.z0 + TUN.z1) / 2) + 11) continue; veg.push([wv.x, wv.y - 0.15, wv.z, rnd() * TAU, 0.9 + rnd() * 0.8]); n++; }
       }
     });
     // krzewy na skałach + zwisające liście nad wlotem i wylotem
-    var vi = new T.InstancedMesh(FROND_G, frondMat, veg.length * 3 + 40);
+    var vi = new T.InstancedMesh(FROND_G, frondMat, veg.length * 3 + 40 + 260);
     veg.forEach(function (q) { for (var k = 0; k < 3; k++) { dummy.position.set(q[0], q[1], q[2]); dummy.rotation.set(-0.25 + rnd() * 0.5, q[3] + k * 2.09, 0); dummy.rotation.order = 'YXZ'; var s = q[4] * (0.8 + rnd() * 0.4); dummy.scale.set(s, s, s); dummy.updateMatrix(); vi.setMatrixAt(vc++, dummy.matrix); } });
     for (i = 0; i < 4; i++) { var zz2 = 7.2; dummy.position.set(-3.6 + i * 2.4 + rnd() * 0.5, 6.7 + rnd() * 0.4, zz2); dummy.rotation.set(1.1 + rnd() * 0.4, rnd() * 0.6 - 0.3, 0); dummy.rotation.order = 'YXZ'; var hs = 0.55 + rnd() * 0.25; dummy.scale.set(hs, hs, hs); dummy.updateMatrix(); vi.setMatrixAt(vc++, dummy.matrix); }
+    // pnącza zwisające z krawędzi wlotu: zakrywają łączenie ściany i tunelu (jedna scalona geometria + listki w instancjach)
+    var VN = small ? 9 : 18, vp = [], vn = [], vx = [], base = 0, hh = (TUN.z0 - TUN.z1) / 2;
+    for (i = 0; i < VN; i++) {
+      var va = Math.PI * (0.12 + 0.76 * (i + rnd() * 0.6) / VN), vr = tunR(va, hh) + 0.25 + rnd() * 0.35, L = 1.3 + rnd() * 2.8 * Math.sin(va), vz = TUN.z0 + 0.15 + rnd() * 0.3;
+      var sx = Math.cos(va) * vr, sy = TUN.y + Math.sin(va) * vr, dx = (rnd() - 0.5) * 0.5, pts = [];
+      for (var k2 = 0; k2 <= 5; k2++) { var u2 = k2 / 5; pts.push(new T.Vector3(sx + dx * u2 * u2 + Math.sin(u2 * 5 + i) * 0.08, sy - L * u2, vz + 0.12 * Math.sin(u2 * 3.1))); }
+      var crv = new T.CatmullRomCurve3(pts), tb = new T.TubeGeometry(crv, small ? 8 : 14, 0.03 + rnd() * 0.015, 4, false), tp = tb.attributes.position, tn = tb.attributes.normal, ti = tb.index.array;
+      for (var j2 = 0; j2 < tp.count; j2++) { vp.push(tp.getX(j2), tp.getY(j2), tp.getZ(j2)); vn.push(tn.getX(j2), tn.getY(j2), tn.getZ(j2)); }
+      for (j2 = 0; j2 < ti.length; j2++) vx.push(ti[j2] + base); base += tp.count; tb.dispose();
+      for (var u3 = 0.12; u3 < 1 && vc < vi.instanceMatrix.count; u3 += 0.16 + rnd() * 0.1) { var lp = crv.getPoint(u3); dummy.position.copy(lp); dummy.rotation.order = 'YXZ'; dummy.rotation.set(0.6 + rnd() * 0.9, rnd() * TAU, (rnd() - 0.5) * 0.8); var ls = 0.09 + rnd() * 0.07; dummy.scale.set(ls, ls, ls); dummy.updateMatrix(); vi.setMatrixAt(vc++, dummy.matrix); }
+    }
+    var vgeo = new T.BufferGeometry(); vgeo.setAttribute('position', new T.Float32BufferAttribute(vp, 3)); vgeo.setAttribute('normal', new T.Float32BufferAttribute(vn, 3)); vgeo.setIndex(vx);
+    var vines = new T.Mesh(vgeo, new T.MeshStandardMaterial({ color: 0x4a5e26, roughness: 0.85 })); vines.castShadow = !!o.shadow; scene.add(vines);
     vi.count = vc; vi.frustumCulled = false; scene.add(vi);
     // wylot: ciepły blask zachodu + smugi światła (god rays) z pyłem
     var glow = canvasTex(128, 128, function (c) { var g = c.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,240,200,1)'); g.addColorStop(0.5, 'rgba(255,170,90,.75)'); g.addColorStop(1, 'rgba(255,130,70,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
@@ -348,9 +397,10 @@
     scene.fog.color.copy(FOG_W).lerp(FOG_C, inside); /* mgła w tunelu chłodna i jasna, na zewnątrz ciepła */
     stepDrop(t, z, inside);
     R.toneMappingExposure = 0.44 + inside * (small ? 0.45 : 0.62); /* mniej prześwietlenia wylotu, zwłaszcza na telefonie */ if (bloom) bloom.strength = 0.3 + sstep(-58, -66, z) * (1 - sstep(-66, -78, z)) * 0.55;
-    exitGlow.material.opacity = small ? 0.45 + inside * 0.1 : 0.7 + inside * 0.3; exitGlow.scale.set(16 + (1 - sstep(-56, -64, z)) * 0, 14, 1);
-    scene.fog.density = 0.0034 + inside * 0.004;
-    tunMat.userData.uIn.value = inside; rays.mat.uniforms.uI.value = inside * (0.6 + 0.4 * sstep(-30, -58, z)); motes.material.opacity = 0.5 + inside * 0.45;
+    exitGlow.material.opacity = (small ? 0.45 + inside * 0.1 : 0.7 + inside * 0.3) * sstep(-71, -55, z) * 0.8; /* gaśnie, zanim kamera do niego doleci (wcześniej biały kadr przy wylocie) */ exitGlow.scale.set(16 + (1 - sstep(-56, -64, z)) * 0, 14, 1);
+    scene.fog.density = 0.0034 + inside * 0.004 * (1 - sstep(-34, -58, z) * 0.85); /* przy wylocie mgła rzednie: ostre tło plaży */
+    tunMat.userData.uIn.value = inside; var tq = Math.round(inside * 20) / 20; if (tq !== Y.tq) { Y.tq = tq; document.documentElement.style.setProperty('--j-tun', tq); } /* karty: w tunelu trochę mocniejsze szkło (kontrast), na plaży bardziej przejrzyste */
+    rays.mat.uniforms.uI.value = inside * (0.6 + 0.4 * sstep(-30, -58, z)); motes.material.opacity = 0.5 + inside * 0.45;
     water.material.uniforms.distortionScale.value = 2.4; water.material.uniforms.waterColor.value.setHex(inside > 0.5 ? 0x08707c : 0x0a96a4); water.material.uniforms.waterColor.value.lerp(new T.Color(0x0a96a4), 1 - inside);
     if (photo) { photo.position.set(cam.position.x * 0.88, cam.position.y + (PHOTO.horizon - 0.5) * photo.userData.h, PHOTO.z); photoMat.uniforms.uA.value = sstep(0.8, 0.9, curP); }
     for (var i = 0; i < MN; i++) { var a = moteP[i * 4 + 3] + t * 0.15; motes.geometry.attributes.position.setXYZ(i, cam.position.x + moteP[i * 4] + Math.sin(a) * 0.6, 0.6 + ((moteP[i * 4 + 1] + t * 0.12 * (1 + (i % 3))) % 7), z + moteP[i * 4 + 2]); }
