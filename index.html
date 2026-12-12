@@ -3,41 +3,359 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Patryk – moja pierwsza strona</title>
-<style>
-  :root { --tlo:#0f1420; --tekst:#e8ecf2; --akcent:#f5a524; --szary:#9aa4b2; }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--tlo); color:var(--tekst); line-height:1.6; }
-  main { max-width:720px; margin:0 auto; padding:48px 16px; }
-  h1 { font-size:2rem; margin:0 0 8px; }
-  h1 span { color:var(--akcent); }
-  p.lead { color:var(--szary); margin-top:0; }
-  section { margin-top:32px; }
-  h2 { font-size:1.1rem; color:var(--akcent); margin-bottom:8px; }
-  ul { padding-left:20px; }
-  footer { margin-top:48px; color:var(--szary); font-size:.85rem; }
-</style>
+<title>Patryk – budowlanka, wykończenia i AI</title>
+<meta name="description" content="Patryk: budowlanka i wykończenia pod klucz, wcześniej reklama wizualna i eventy. Dziś łączę to z AI i buduję narzędzia, które oddają czas szefom firm remontowych.">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#060912">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2306091a'/%3E%3Crect x='3' y='3' width='58' height='58' rx='12' fill='none' stroke='%2319f0ff' stroke-width='3'/%3E%3Ctext x='32' y='45' font-size='34' font-family='monospace' font-weight='700' text-anchor='middle' fill='%2319f0ff'%3EP%3C/text%3E%3C/svg%3E">
+<script>
+  // motyw (domyślnie ciemny) i flagi ustawiane przed pierwszym renderem
+  (function () {
+    var r = document.documentElement;
+    r.classList.add('js');
+    // zawsze zaczynamy od ciemnej strony (ekran ładowania i intro jak dawniej); jasna jest przejściem po kliknięciu (do testów: ?motyw=jasny)
+    r.dataset.motyw = /[?&]motyw=jasny/.test(location.search) ? 'jasny' : 'ciemny';
+    var st = null; try { st = localStorage.getItem('start'); } catch (e) {}
+    r.dataset.start = st || '';
+    window.__ensureJasnyCss = function () { if (document.getElementById('css-jasny')) return; var l = document.createElement('link'); l.id = 'css-jasny'; l.rel = 'stylesheet'; l.href = 'jasny.css'; document.head.appendChild(l); };
+    if (r.dataset.motyw === 'jasny') window.__ensureJasnyCss();
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) { r.classList.add('intro'); if (st !== 'cisza') r.classList.add('splash'); }
+    // zabezpieczenie: gdyby skrypty nie ruszyły, nic nie blokuje strony
+    setTimeout(function () { if (!window.__ok) r.classList.remove('intro', 'splash'); }, 7000);
+  })();
+</script>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main>
-  <h1>Cześć, jestem <span>Patryk</span>.</h1>
-  <p class="lead">Budowlanka i wykończenia pod klucz, wcześniej reklama wizualna i eventy. Teraz łączę to z AI.</p>
+<a class="skip" href="#tresc">Przejdź do treści</a>
+<div id="ctl">
+<button class="snd" id="snd" type="button" aria-pressed="false" title="Włącz dźwięk (najlepiej w słuchawkach)"><span class="ic" aria-hidden="true">🔇</span><span class="lbl">Włącz dźwięk</span><small class="snd-hint mono">najlepiej w słuchawkach</small></button>
+    <button class="theme" id="theme" type="button" aria-label="Przełącz motyw jasny/ciemny" aria-pressed="true">
+      <svg class="i-moon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      <svg class="i-sun" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></g></svg>
+    </button>
+</div>
 
-  <section>
-    <h2>Czym się zajmuję</h2>
-    <p>Buduję narzędzia, które oddają szefom firm remontowych czas tracony na wyceny i papiery.</p>
-  </section>
+<div id="bg" aria-hidden="true"><video id="bgv" muted loop playsinline preload="auto" tabindex="-1"></video></div>
+<canvas id="isle3" aria-hidden="true"></canvas>
+<canvas id="smoke" aria-hidden="true"></canvas>
+<canvas id="fx" aria-hidden="true"></canvas>
+<canvas id="rb" aria-hidden="true"></canvas>
+<canvas id="fxc" aria-hidden="true"></canvas>
 
-  <section>
-    <h2>Czego się uczę</h2>
-    <ul>
-      <li>pracy z Claude na własnym komputerze,</li>
-      <li>prowadzenia projektów w Git i na GitHubie,</li>
-      <li>bezpiecznej pracy z AI (hasła, 2FA, zero kluczy w kodzie).</li>
+<div id="capt" role="status" aria-live="polite"><span class="who mono">Asystent:</span> <span class="txt"></span></div>
+
+<div id="splash" role="dialog" aria-label="Ekran startowy">
+  <canvas id="splashfx" aria-hidden="true"></canvas>
+  <div class="splash-box">
+    <p class="splash-title mono" aria-hidden="true">&gt;P<span>_</span></p>
+    <p class="sj sj-kicker" aria-hidden="true">Zatoka o zachodzie</p>
+    <p class="sj sj-title">Patryk</p>
+    <i class="sj sj-rule" aria-hidden="true"></i>
+    <p class="splash-sub mono">portfolio · budowlanka · wykończenia · AI</p>
+    <button id="enter" type="button" class="enter mono"><span class="d">WEJDŹ (z dźwiękiem)</span><span class="sj">Wpłyń z dźwiękiem</span></button>
+    <button id="enter-mute" type="button" class="enter-mute mono">bez dźwięku</button>
+    <p class="splash-hint mono" id="splash-hint">najlepiej w słuchawkach · dźwięk przestrzenny 3D</p>
+  </div>
+</div>
+
+<div id="curtain" aria-hidden="true"><i></i><i></i></div>
+
+<div id="intro" class="wait" aria-label="Intro">
+  <canvas id="introfx" aria-hidden="true"></canvas>
+  <div class="intro-box" aria-hidden="true">
+    <p class="mono" id="introtxt"></p>
+    <div class="progress"><i id="introbar"></i></div>
+  </div>
+  <button id="skip" type="button">Pomiń intro</button>
+</div>
+
+<div id="swiat-ciemny">
+<header class="top">
+  <nav class="nav" aria-label="Główna nawigacja">
+    <a class="logo mono" href="#start" aria-label="Patryk – strona główna">&gt;P<span>_</span></a>
+    <ul class="links">
+      <li><a href="#o-mnie">O mnie</a></li>
+      <li><a href="#zajecia">Czym się zajmuję</a></li>
+      <li><a href="#sciezka">Ścieżka</a></li>
+      <li><a href="#nauka">Nauka</a></li>
+      <li><a href="#projekty">Projekty</a></li>
+      <li><a href="#kontakt">Kontakt</a></li>
     </ul>
+</nav>
+</header>
+
+<main id="tresc">
+
+  <section class="hero" id="start" data-narr="start" aria-labelledby="h-hero">
+    <div class="wrap hero-grid">
+      <div class="hero-text" id="hero-text">
+        <p class="term mono"><span class="prompt">patryk@portfolio:~$</span> <span id="typed">whoami</span><span class="caret" aria-hidden="true"></span></p>
+        <p class="eyebrow mono">Budowlanka · Wykończenia · AI</p>
+        <h1 id="h-hero">Cześć, jestem <span class="nobr"><span class="grad glitch" data-t="Patryk">Patryk</span></span></h1>
+        <p class="lead">Od reklamy wizualnej i eventów, przez wykończenia pod klucz, do narzędzi z AI, które oddają szefom firm remontowych czas tracony na wyceny i papiery.</p>
+        <div class="cta">
+          <a class="btn primary" href="#projekty">Zobacz, nad czym pracuję</a>
+          <a class="btn ghost" href="#kontakt">Kontakt</a>
+        </div>
+      </div>
+      <div class="hero-art">
+        <img class="agent-img" src="assets/asystent.webp" width="720" height="858" alt="Asystent AI: biała humanoidalna postać ze świecącymi, cyjanowymi liniami">
+      </div>
+    </div>
   </section>
 
-  <footer>Moja pierwsza strona, przygotowana z Claude · kurs AI Master Mentoring · 2026</footer>
+  <section id="o-mnie" data-narr="o-mnie" aria-labelledby="h-o">
+    <div class="wrap narrow">
+      <img class="helper h-r" src="assets/pomocnicy/robot-3.webp" width="800" height="800" alt="" loading="lazy">
+      <div >
+        <p class="eyebrow mono">// O mnie</p>
+        <h2 id="h-o">Praktyk z budowy, który uczy się programować</h2>
+      </div>
+      <div class="panel" data-file="o-mnie.md">
+        <p>Znam pracę od strony ekipy i klienta: wykończenia pod klucz, wcześniej reklama wizualna i eventy, gdzie liczy się termin, detal i to, żeby wszystko zagrało na czas.</p>
+        <p>Dziś łączę to doświadczenie z AI. Nie dla samej technologii, tylko po to, żeby szef firmy remontowej mniej siedział nad papierami, a więcej nad swoją robotą.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="zajecia" data-narr="zajecia" class="alt" aria-labelledby="h-z">
+    <div class="wrap">
+      <div >
+        <p class="eyebrow mono">// Czym się zajmuję</p>
+        <h2 id="h-z">Trzy rzeczy, jedno podejście</h2>
+      </div>
+      <div class="cards">
+        <article class="card" data-file="budowlanka.md">
+          <div class="ico" aria-hidden="true">🏗️</div>
+          <h3>Budowlanka i wykończenia</h3>
+          <p>Wykończenia pod klucz: wiem, ile naprawdę kosztuje czas i bałagan w dokumentach.</p>
+        </article>
+        <article class="card" data-file="narzędzia-ai.md">
+          <div class="ico" aria-hidden="true">🤖</div>
+          <h3>Narzędzia z AI</h3>
+          <p>Narzędzia z AI dla firm remontowych: mniej papierów, więcej czasu na robotę.</p>
+        </article>
+        <article class="card" data-file="weryfikacja.md">
+          <div class="ico" aria-hidden="true">✅</div>
+          <h3>Weryfikacja i bezpieczeństwo</h3>
+          <p>Sprawdzam pracę agentów AI. Gdy czegoś nie wiadomo, ma paść „nie wiem”, a nie zgadywanie.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="sciezka" data-narr="sciezka" aria-labelledby="h-s">
+    <div class="wrap narrow">
+      <img class="helper h-l" src="assets/pomocnicy/robot-2.webp" width="800" height="800" alt="" loading="lazy">
+      <div >
+        <p class="eyebrow mono">// Ścieżka</p>
+        <h2 id="h-s">Skąd przychodzę i dokąd idę</h2>
+      </div>
+      <ol class="timeline">
+        <li >
+          <span class="dot" aria-hidden="true"></span>
+          <h3>Reklama wizualna i eventy</h3>
+          <p>Praca z detalem, terminami i klientem, w której efekt widać od razu.</p>
+        </li>
+        <li >
+          <span class="dot" aria-hidden="true"></span>
+          <h3>Budowlanka i wykończenia pod klucz</h3>
+          <p>Prowadzenie remontów od początku do końca, z wyceną, ekipą i dokumentami.</p>
+        </li>
+        <li class="now">
+          <span class="dot" aria-hidden="true"></span>
+          <h3>AI w służbie firm remontowych <small class="mono">teraz</small></h3>
+          <p>Łączę doświadczenie z budowy z AI i uczę się budować własne narzędzia.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="nauka" data-narr="nauka" class="alt" aria-labelledby="h-n">
+    <div class="wrap">
+      <div >
+        <p class="eyebrow mono">// Nauka</p>
+        <h2 id="h-n">Kurs AI Master Mentoring, 2026</h2>
+        <p class="sub">Uczę się na praktyce, od podstaw. Oto obszary, nad którymi pracuję.</p>
+      </div>
+      <ul class="chips mono">
+        <li >Praca z Claude na własnym komputerze</li>
+        <li >Git i GitHub</li>
+        <li >Bezpieczna praca z AI: hasła, 2FA, zero kluczy w kodzie</li>
+        <li >Terminal</li>
+        <li >Czytanie kodu</li>
+        <li >Testy</li>
+        <li >Jak działa internet</li>
+        <li >Weryfikacja pracy agentów AI</li>
+      </ul>
+    </div>
+  </section>
+
+  <figure class="kostki" id="kostki" aria-hidden="true" data-v="assets/wideo/kostki">
+    <img src="assets/wideo/kostki-poster-1920.webp" srcset="assets/wideo/kostki-poster-960.webp 960w, assets/wideo/kostki-poster-1920.webp 1920w" sizes="100vw" width="1920" height="823" alt="" loading="lazy" decoding="async">
+    <video muted loop playsinline preload="none" tabindex="-1"></video>
+  </figure>
+
+  <section id="projekty" data-narr="projekty" aria-labelledby="h-p">
+    <div class="wrap">
+      <div >
+        <p class="eyebrow mono">// Projekty</p>
+        <h2 id="h-p">Nad czym pracuję</h2>
+        <p class="sub">Uczciwie: jestem na początku drogi, więc pokazuję to, co faktycznie istnieje.</p>
+      </div>
+      <div class="cards">
+        <article class="card" data-file="narzędzie-do-wycen.md">
+          <span class="badge mono">W budowie</span>
+          <h3>Narzędzie do wycen i papierów</h3>
+          <p>Pierwsze takie narzędzie jest w budowie. Szczegóły na razie zostają po stronie firmy.</p>
+        </article>
+        <article class="card" data-file="ta-strona.html">
+          <span class="badge ok mono">Gotowe</span>
+          <h3>Ta strona</h3>
+          <p>Czysty HTML, CSS i JavaScript z three.js. Bez frameworków, bez śledzenia, otwiera się dwuklikiem.</p>
+        </article>
+        <article class="card" data-file="wkrótce.txt">
+          <span class="badge muted mono">Wkrótce</span>
+          <h3>Kolejne projekty</h3>
+          <p>Gdy powstanie coś, co warto pokazać, pojawi się tutaj.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="kontakt" data-narr="kontakt" class="alt" aria-labelledby="h-k">
+    <div class="wrap narrow center">
+      <img class="helper h-l" src="assets/pomocnicy/robot-4.webp" width="800" height="800" alt="" loading="lazy">
+      <img class="helper h-r" src="assets/pomocnicy/robot-1.webp" width="800" height="800" alt="" loading="lazy">
+      <div >
+        <p class="eyebrow mono">// Kontakt</p>
+        <h2 id="h-k">Zajrzyj na mój GitHub</h2>
+        <p class="sub">Tam znajdziesz moje repozytoria i aktualne postępy.</p>
+        <a class="btn primary" href="https://github.com/monstars1989" rel="noopener noreferrer">github.com/monstars1989</a>
+      </div>
+    </div>
+  </section>
+
 </main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p class="mono">© 2026 Patryk · Strona przygotowana z Claude w ramach kursu AI Master Mentoring.</p>
+  </div>
+</footer>
+
+</div>
+<div id="swiat-jasny">
+<a class="skip j-skip" href="#j-tresc">Przejdź do treści</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 15c2.5-3 5-3 7.5 0s5 3 7.5 0 4-2 5-1M2 20c2.5-3 5-3 7.5 0s5 3 7.5 0 4-2 5-1M12 3v4M6.5 5.5l2.3 2.8M17.5 5.5l-2.3 2.8"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/></symbol>
+  <symbol id="i-hammer" viewBox="0 0 24 24"><path d="M14 4l6 6-3 3-6-6zM12 9L4 17l3 3 8-8"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18 16l.8 2.2L21 19l-2.2.8L18 22l-.8-2.2L15 19l2.2-.8z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM8.5 12l2.5 2.5 4.5-5"/></symbol>
+  <symbol id="i-route" viewBox="0 0 24 24"><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M7 18c5 0 3-5 6-6s2-5 4-6"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v13c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v13"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M12 3l8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/></symbol>
+</defs></svg>
+
+<a class="j-mark" href="#j-start" aria-label="Patryk – początek strony">Patryk</a>
+<nav class="j-rail" aria-label="Nawigacja po zatoce">
+  <ol>
+    <li><a href="#j-start"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-wave"/></svg><span>Start</span></a></li>
+    <li><a href="#j-o-mnie"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-user"/></svg><span>O mnie</span></a></li>
+    <li><a href="#j-zajecia"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-hammer"/></svg><span>Zajęcia</span></a></li>
+    <li><a href="#j-sciezka"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-route"/></svg><span>Trasa</span></a></li>
+    <li><a href="#j-nauka"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-book"/></svg><span>Nauka</span></a></li>
+    <li><a href="#j-projekty"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-box"/></svg><span>Projekty</span></a></li>
+    <li><a href="#j-kontakt"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-mail"/></svg><span>Kontakt</span></a></li>
+  </ol>
+</nav>
+
+<main id="j-tresc">
+  <section id="j-start" class="j-sec j-hero" data-narr="start" aria-labelledby="j-h1">
+    <div class="j-panel jp">
+      <p class="j-kicker">Zatoka spokoju</p>
+      <h1 id="j-h1">Dobry wieczór, jestem <em>Patryk</em></h1>
+      <p class="j-lead">Zaczynałem od reklamy wizualnej i eventów, potem były wykończenia pod klucz. Dziś łączę to z AI i buduję narzędzia, które zwracają szefom firm remontowych czas tracony na wyceny i papiery.</p>
+      <div class="j-cta"><a class="j-btn" href="#j-o-mnie">Wpłyń głębiej</a><a class="j-btn ghost" href="https://github.com/monstars1989" rel="noopener noreferrer">GitHub</a></div>
+    </div>
+  </section>
+
+  <section id="j-o-mnie" class="j-sec" data-narr="o-mnie" aria-labelledby="j-h-o">
+    <div class="j-panel jp">
+      <p class="j-kicker"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-user"/></svg>O mnie</p>
+      <h2 id="j-h-o">Człowiek z budowy, który uczy się programować</h2>
+      <p>Znam tę pracę od strony ekipy i klienta: wykończenia pod klucz, a wcześniej reklama wizualna i eventy, gdzie liczy się termin i detal.</p>
+      <p>Dziś wplatam w to AI. Po to, żeby szef firmy remontowej mniej siedział nad papierami, a więcej na budowie.</p>
+    </div>
+  </section>
+
+  <section id="j-zajecia" class="j-sec" data-narr="zajecia" aria-labelledby="j-h-z">
+    <div class="j-panel jp">
+      <p class="j-kicker"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-hammer"/></svg>Czym się zajmuję</p>
+      <h2 id="j-h-z">Trzy rzeczy, jeden spokojny rytm</h2>
+    </div>
+    <div class="j-cards">
+      <article class="j-card jp"><svg class="ic big" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-hammer"/></svg><h3>Budowlanka i wykończenia</h3><p>Wykończenia pod klucz. Wiem, ile kosztuje czas i bałagan w dokumentach.</p></article>
+      <article class="j-card jp"><svg class="ic big" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-spark"/></svg><h3>Narzędzia z AI</h3><p>Narzędzia z AI dla firm remontowych: mniej papierów, więcej czasu na robotę.</p></article>
+      <article class="j-card jp"><svg class="ic big" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"/></svg><h3>Weryfikacja i bezpieczeństwo</h3><p>Sprawdzam pracę agentów AI. Gdy czegoś nie wiadomo, ma paść „nie wiem”, a nie zgadywanie.</p></article>
+    </div>
+  </section>
+
+  <section id="j-sciezka" class="j-sec" data-narr="sciezka" aria-labelledby="j-h-s">
+    <div class="j-panel jp">
+      <p class="j-kicker"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-route"/></svg>Trasa</p>
+      <h2 id="j-h-s">Jak tu dopłynąłem</h2>
+      <ol class="j-route">
+        <li><strong>Reklama wizualna i eventy</strong><span>Detal, termin i klient, a efekt widać od razu.</span></li>
+        <li><strong>Budowlanka i wykończenia pod klucz</strong><span>Remonty od początku do końca: wycena, ekipa, dokumenty.</span></li>
+        <li class="now"><strong>AI w służbie firm remontowych <em>teraz</em></strong><span>Łączę doświadczenie z budowy z AI i uczę się budować własne narzędzia.</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="j-nauka" class="j-sec" data-narr="nauka" aria-labelledby="j-h-n">
+    <div class="j-panel jp">
+      <p class="j-kicker"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-book"/></svg>Nauka</p>
+      <h2 id="j-h-n">Kurs AI Master Mentoring, 2026</h2>
+      <p>Uczę się praktycznie, od podstaw:</p>
+      <ul class="j-tags">
+        <li>Praca z Claude na własnym komputerze</li><li>Git i GitHub</li><li>Bezpieczna praca z AI: hasła, 2FA, zero kluczy w kodzie</li><li>Terminal</li><li>Czytanie kodu</li><li>Testy</li><li>Jak działa internet</li><li>Weryfikacja pracy agentów AI</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="j-projekty" class="j-sec" data-narr="projekty" aria-labelledby="j-h-p">
+    <div class="j-panel jp">
+      <p class="j-kicker"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-box"/></svg>Projekty</p>
+      <h2 id="j-h-p">Co powstaje na brzegu</h2>
+      <p>Jestem na początku drogi, więc pokazuję tylko to, co naprawdę istnieje.</p>
+    </div>
+    <div class="j-cards">
+      <article class="j-card jp"><span class="j-badge">W budowie</span><h3>Narzędzie do wycen i papierów</h3><p>Pierwsze takie narzędzie jest w budowie. Szczegóły na razie zostają po stronie firmy.</p></article>
+      <article class="j-card jp"><span class="j-badge ok">Gotowe</span><h3>Ta strona</h3><p>Czysty HTML, CSS i JavaScript z three.js. Bez frameworków, bez śledzenia, otwiera się dwuklikiem.</p></article>
+      <article class="j-card jp"><span class="j-badge soft">Wkrótce</span><h3>Kolejne projekty</h3><p>Gdy powstanie coś, co warto pokazać, pojawi się tutaj.</p></article>
+    </div>
+  </section>
+
+  <section id="j-kontakt" class="j-sec j-end" data-narr="kontakt" aria-labelledby="j-h-k">
+    <div class="j-panel jp">
+      <p class="j-kicker"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-mail"/></svg>Kontakt</p>
+      <h2 id="j-h-k">Zostańmy w kontakcie</h2>
+      <p>Moje repozytoria i bieżące postępy są na GitHubie.</p>
+      <div class="j-cta"><a class="j-btn" href="https://github.com/monstars1989" rel="noopener noreferrer">github.com/monstars1989</a></div>
+      <p class="j-foot">© 2026 Patryk · Strona przygotowana z Claude w ramach kursu AI Master Mentoring.</p>
+    </div>
+  </section>
+</main>
+</div>
+
+<script src="config.js"></script>
+<script src="audio.js"></script>
+<script src="agent.js"></script>
+<script src="script.js"></script>
+<script src="robocik.js"></script>
 </body>
 </html>
