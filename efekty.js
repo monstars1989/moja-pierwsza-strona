@@ -67,7 +67,7 @@
       for (i = 0; i < birds.length; i++) { var b = birds[i]; b.x += b.v * dt; b.y += Math.sin(tt * 0.4 + b.ph) * 0.004 * dt;
         if (ptr.on && now - ptr.t < 2500) { var dx = b.x * W - ptr.x, dy = b.y * H - ptr.y, d = Math.hypot(dx, dy); if (d < 160) { b.fx += dx / (d + 1) * 0.35 * dt; b.fy += dy / (d + 1) * 0.35 * dt; } }
         b.x += b.fx * dt * 60 / W * 60; b.y += b.fy * dt * 60 / H * 60; b.fx *= 0.94; b.fy *= 0.94;
-        if (b.x > 1.12) { b.x = -0.1; b.y = 0.08 + Math.random() * 0.24; } if (b.y < 0.04) b.y = 0.04; if (b.y > 0.5) b.y = 0.5; bird(b, tt); }
+        if (b.x > 1.12) { b.x = -0.1; b.y = 0.06 + Math.random() * 0.2; } if (b.y < 0.04) b.y = 0.04; if (b.y > 0.3) b.y = 0.3; bird(b, tt); }
     }
     if (showBirds) { botT -= dt; if (botT <= 0) { botT = 0.6; if (!document.getElementById('splash') || true) pickBots(); }
       for (i = 0; i < bots.length; i++) { var bb = bots[i]; bb.x += (bb.tx - bb.x) * Math.min(1, dt * 1.2); bb.y += (bb.ty - bb.y) * Math.min(1, dt * 1.2); roundBot(bb, tt); } }
