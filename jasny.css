@@ -159,3 +159,21 @@ html[data-motyw="jasny"] #skip:hover { box-shadow: 0 0 18px rgba(255, 210, 150, 
   .j-rail a span { max-width: 0; opacity: 0; margin: 0; }
   .j-rail a.on span, .j-rail a:hover span, .j-rail a:focus-visible span { max-width: 0; opacity: 0; margin: 0; }
 }
+
+/* ============================================================
+   RUNDA 2 (cz. 2): lżejsze szkło kart (więcej sceny prześwituje). Szkło spłaszcza kontrast tła (contrast < 1) i lekko je rozjaśnia,
+   więc ciemne miejsca (pnie palm, tunel) jaśnieją, a jasne zostają przejrzyste: ciemny tekst trzyma WCAG AA; do tego miękka poświata tekstu.
+   ============================================================ */
+:root[data-motyw="jasny"] { --j-paper: rgba(255, 249, 240, .34); }
+.j-panel, .j-card {
+  background: linear-gradient(155deg, rgba(255, 251, 244, calc(.28 + .1 * var(--j-tun, 0))), rgba(255, 246, 234, calc(.2 + .1 * var(--j-tun, 0))));
+  -webkit-backdrop-filter: blur(10px) contrast(.5) brightness(calc(1.32 + .1 * var(--j-tun, 0))) saturate(1.35); backdrop-filter: blur(10px) contrast(.5) brightness(calc(1.32 + .1 * var(--j-tun, 0))) saturate(1.35);
+  border: 1px solid rgba(255, 255, 255, .55); box-shadow: 0 18px 50px rgba(40, 14, 40, .18), inset 0 1px 0 rgba(255, 255, 255, .6);
+}
+.j-panel p, .j-card p, .j-lead, .j-route span, .j-foot { color: #1c1219; }
+#swiat-jasny .j-panel h1, #swiat-jasny .j-panel h2, #swiat-jasny .j-card h3, .j-route strong { color: #1c1219; text-shadow: 0 0 1px rgba(255, 250, 242, .7), 0 1px 14px rgba(255, 248, 238, .75); }
+.j-panel p, .j-card p, .j-lead, .j-route li, .j-foot, .j-tags li { text-shadow: 0 0 1px rgba(255, 250, 242, .8), 0 0 10px rgba(255, 248, 238, .7); }
+.j-kicker { color: #064650; text-shadow: 0 0 10px rgba(255, 248, 238, .8); }
+#swiat-jasny .j-panel em { color: #9a2f20; }
+.j-tags li { background: rgba(255, 255, 255, .42); border-color: rgba(42, 29, 38, .45); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .j-panel, .j-card { background: rgba(255, 249, 240, .82); } }
