@@ -7,7 +7,7 @@
   'use strict';
   var Y = window.Zachod = { ready: false, fail: false, camZ: 0 };
   var N, T, R, scene, cam, comp, bloom, sky, water, sun, shoreMat, frondMat, camLight, exitGlow, uTime = { value: 0 };
-  var FROND_G = null, tunMat = null, rays = [], photo = null, photoMat = null, small = false, o = null, W = 1, H = 1, ptr = { x: 0, y: 0 }, prog = 0, curP = 0, introT = 0, TAU = Math.PI * 2, rnd = Math.random, motes, moteP, MN = 0;
+  var sunDir = null, FROND_G = null, tunMat = null, sandMat = null, rockMat = null, TXS = {}, aniso = 8, sunL = null, tunTex = null,  rays = [], photo = null, photoMat = null, small = false, o = null, W = 1, H = 1, ptr = { x: 0, y: 0 }, prog = 0, curP = 0, introT = 0, TAU = Math.PI * 2, rnd = Math.random, motes, moteP, MN = 0;
   /* ---------- szum i teren ---------- */
   function hash(x, z) { var h = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return h - Math.floor(h); }
   function vnoise(x, z) { var ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz; fx = fx * fx * (3 - 2 * fx); fz = fz * fz * (3 - 2 * fz); var a = hash(ix, iz), b = hash(ix + 1, iz), c = hash(ix, iz + 1), d = hash(ix + 1, iz + 1); return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz; }
@@ -17,8 +17,23 @@
 
   function loadTex(key, srgb, rep) {
     var t = new T.Texture(), img = new Image(); img.onload = function () { t.image = img; t.needsUpdate = true; }; img.src = window.__WYSPA_TEX[key];
-    t.wrapS = t.wrapT = T.RepeatWrapping; if (rep) t.repeat.set(rep, rep); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = Math.min(8, R.capabilities.getMaxAnisotropy()); return t;
+    t.wrapS = t.wrapT = T.RepeatWrapping; if (rep) t.repeat.set(rep, rep); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = aniso; TXS[key] = t; return t;
   }
+  /* Doładowanie tekstur w wyższej rozdzielczości (2k/4k Poly Haven, CC0): scena rusza od razu z wbudowanym 1k, potem obrazy są podmieniane w miejscu */
+  Y.upgrade = function () {
+    var H = window.__WYSPA_TEX_HI; if (!H || !R) return;
+    var map = { sand_d: 'sand_d', sand_n: 'sand_n', sand_o: 'sand_r', rock_d: 'rock_d', rock_n: 'rock_n', rock_o: 'rock_r' }, keys = Object.keys(map), i = 0;
+    function next() {
+      if (i >= keys.length) { window.__WYSPA_TEX_HI = null; return; }
+      var k = keys[i++], t = TXS[map[k]], img = new Image(); img.onload = function () {
+        var go = function () { t.dispose(); t.image = img; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.needsUpdate = true;
+          if (/_o$/.test(k)) { var m = k[0] === 's' ? sandMat : rockMat; [m, k[0] === 'r' ? tunMat : null].forEach(function (mm) { if (mm) { mm.aoMap = t; mm.aoMapIntensity = 1; mm.needsUpdate = true; } }); }
+          setTimeout(next, 60); };
+        if (img.decode) img.decode().then(go, go); else go();
+      }; img.src = H[k];
+    }
+    next();
+  };
   function canvasTex(w, h, fn) { var c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); var t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; }
 
   /* wyspa z piasku na końcu laguny */
@@ -26,14 +41,14 @@
   function isleH(x, z) { var dx = (x - ISLE.x) / 24, dz = (z - ISLE.z) / 15; return 2.1 * Math.exp(-(dx * dx + dz * dz)) - 0.55 + (fbm(x * 0.2, z * 0.2) - 0.5) * 0.5 + (fbm(x * 1.1, z * 1.1) - 0.5) * 0.1; }
 
   Y.init = function (opts) {
-    o = opts; N = o.N; T = N.THREE; small = !!o.small;
+    o = opts; N = o.N; T = N.THREE; small = !!o.small; aniso = Math.max(1, o.aniso || 8);
     try {
       R = new T.WebGLRenderer({ canvas: o.canvas, antialias: o.msaa !== false, powerPreference: 'high-performance' });
-      R.setPixelRatio(o.dpr || (small ? 1.25 : Math.min(window.devicePixelRatio || 1, 2))); R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 0.44; R.outputColorSpace = T.SRGBColorSpace;
+      aniso = Math.min(aniso, R.capabilities.getMaxAnisotropy()); R.setPixelRatio(o.dpr || (small ? 1.25 : Math.min(window.devicePixelRatio || 1, 2))); if (o.shadow) { R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; } R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 0.44; R.outputColorSpace = T.SRGBColorSpace;
       scene = new T.Scene(); scene.fog = new T.FogExp2(0xf0a068, 0.0034);
       cam = new T.PerspectiveCamera(50, 1, 0.3, 30000); cam.position.set(0, 1.7, 90);
       buildSky(); buildWater(); buildIsland(); buildPalms(); buildMassif(); buildBungalows(); buildMotes(); buildPhoto(); lights();
-      if (!small && o.post !== false) { comp = new N.EffectComposer(R); comp.addPass(new N.RenderPass(scene, cam)); bloom = new N.UnrealBloomPass(new T.Vector2(256, 256), 0.3, 0.7, 0.88); comp.addPass(bloom); comp.addPass(new N.OutputPass()); }
+      if (!small && o.post !== false) { comp = new N.EffectComposer(R); comp.addPass(new N.RenderPass(scene, cam)); bloom = new N.UnrealBloomPass(new T.Vector2(256, 256), 0.3, 0.7, 0.88); comp.addPass(bloom); comp.addPass(new N.OutputPass()); if (o.aa) comp.addPass(fxaaPass()); }
       Y.resize(o.W, o.H); Y.ready = true; if (o.photoSize) Y.loadPhoto(o.photoSize);
     } catch (e) { Y.fail = true; if (window.console) console.warn('Zatoka 3D niedostępna', e); }
   };
@@ -44,10 +59,30 @@
   Y.snap = function () { curP = prog; introT = 99; }; // natychmiastowe ustawienie kamery (testy)
   Y.pointer = function (x, y) { ptr.x = x * 2 - 1; ptr.y = y * 2 - 1; };
 
+  /* ---------- wygładzanie krawędzi w post-processingu (renderer nie robi MSAA do bufora kompozytora): FXAA na obrazie po tonemappingu ---------- */
+  function fxaaPass() {
+    var scn = new T.Scene(), camO = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+    var mat = new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { tDiffuse: { value: null }, res: { value: new T.Vector2(1, 1) } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }',
+      fragmentShader: 'uniform sampler2D tDiffuse; uniform vec2 res; varying vec2 vUv;' +
+        'float lu(vec3 c){ return dot(c, vec3(.299, .587, .114)); }' +
+        'void main(){ vec3 m = texture2D(tDiffuse, vUv).rgb, nw = texture2D(tDiffuse, vUv + vec2(-1., -1.) * res).rgb, ne = texture2D(tDiffuse, vUv + vec2(1., -1.) * res).rgb, sw = texture2D(tDiffuse, vUv + vec2(-1., 1.) * res).rgb, se = texture2D(tDiffuse, vUv + vec2(1., 1.) * res).rgb;' +
+        ' float lM = lu(m), lNW = lu(nw), lNE = lu(ne), lSW = lu(sw), lSE = lu(se), lmin = min(lM, min(min(lNW, lNE), min(lSW, lSE))), lmax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));' +
+        ' vec2 d = vec2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE)); float dr = max((lNW + lNE + lSW + lSE) * .03125, .0078125), rc = 1. / (min(abs(d.x), abs(d.y)) + dr);' +
+        ' d = clamp(d * rc, vec2(-8.), vec2(8.)) * res;' +
+        ' vec3 a = .5 * (texture2D(tDiffuse, vUv + d * (1. / 3. - .5)).rgb + texture2D(tDiffuse, vUv + d * (2. / 3. - .5)).rgb);' +
+        ' vec3 b = a * .5 + .25 * (texture2D(tDiffuse, vUv + d * -.5).rgb + texture2D(tDiffuse, vUv + d * .5).rgb);' +
+        ' float lB = lu(b); gl_FragColor = vec4((lB < lmin || lB > lmax) ? a : b, 1.); }' });
+    scn.add(new T.Mesh(g, mat)); scn.children[0].frustumCulled = false;
+    return { isPass: true, enabled: true, needsSwap: false, renderToScreen: false, setSize: function (w, h) { mat.uniforms.res.value.set(1 / w, 1 / h); }, dispose: function () { g.dispose(); mat.dispose(); },
+      render: function (r, write, read) { mat.uniforms.tDiffuse.value = read.texture; r.setRenderTarget(this.renderToScreen ? null : write); r.render(scn, camO); } };
+  }
+
   /* ---------- niebo: niskie słońce ---------- */
   var skyMat;
   function buildSky() {
-    sun = new T.Vector3(); sun.setFromSphericalCoords(1, T.MathUtils.degToRad(90 - 3.2), T.MathUtils.degToRad(143));
+    sunDir = new T.Vector3(); sun = new T.Vector3(); sun.setFromSphericalCoords(1, T.MathUtils.degToRad(90 - 3.2), T.MathUtils.degToRad(143));
     skyMat = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { uSun: { value: sun.clone() }, uT: uTime },
       vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: 'varying vec3 vD; uniform vec3 uSun; uniform float uT;' +
@@ -70,9 +105,10 @@
     var sp = new T.Sprite(new T.SpriteMaterial({ map: halo, blending: T.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0.55 })); sp.scale.setScalar(1300); sp.position.copy(sun).multiplyScalar(9000); scene.add(sp);
   }
   function lights() {
-    var l = new T.DirectionalLight(0xff9a55, 4.2); l.position.copy(sun).multiplyScalar(80); scene.add(l); // złote, ciepłe światło zachodu
+    var l = sunL = new T.DirectionalLight(0xff9a55, 4.2); sunDir.copy(sun).setY(Math.sin(T.MathUtils.degToRad(8.5))).normalize(); l.position.copy(sunDir).multiplyScalar(90); scene.add(l, l.target); // złote, ciepłe światło zachodu (cienie: słońce wyżej o kilka stopni niż tarcza, żeby cienie nie były kilometrowe)
+    if (o.shadow) { var sc = l.shadow.camera; l.castShadow = true; l.shadow.mapSize.set(o.shadow, o.shadow); sc.left = -50; sc.right = 50; sc.top = 50; sc.bottom = -50; sc.near = 1; sc.far = 220; l.shadow.bias = -0.0005; l.shadow.normalBias = 0.06; l.shadow.radius = 2.5; }
     scene.add(new T.HemisphereLight(0xffb27a, 0x6a4a5a, 0.7));
-    camLight = new T.PointLight(0xffb07a, 0, 16, 1.6); scene.add(camLight); // „latarka” w tunelu
+    camLight = new T.PointLight(0xffc89a, 0, 18, 1.5); scene.add(camLight); // „latarka” w tunelu
   }
 
   /* ---------- woda ---------- */
@@ -86,8 +122,12 @@
     var nx = small ? 90 : 150, nz = small ? 60 : 100, g = new T.PlaneGeometry(90, 56, nx, nz); g.rotateX(-Math.PI / 2); var p = g.attributes.position, i, dep = new Float32Array(p.count);
     for (i = 0; i < p.count; i++) { var x = p.getX(i) + ISLE.x, z = p.getZ(i) + ISLE.z, h = isleH(x, z); p.setXYZ(i, x, h, z); dep[i] = -h; }
     g.computeVertexNormals();
-    var m = new T.MeshStandardMaterial({ map: loadTex('sand_d', true, 10), normalMap: loadTex('sand_n', false, 10), roughnessMap: loadTex('sand_r', false, 10), roughness: 1, color: new T.Color(6.2, 5.4, 4.4), normalScale: new T.Vector2(1, 1) });
-    scene.add(new T.Mesh(g, m));
+    var m = sandMat = new T.MeshStandardMaterial({ map: loadTex('sand_d', true, 10), normalMap: loadTex('sand_n', false, 10), roughnessMap: loadTex('sand_r', false, 10), roughness: 1, color: new T.Color(11, 10, 8.8), normalScale: new T.Vector2(1.1, 1.1), envMapIntensity: 1.4 });
+    m.onBeforeCompile = function (sh) { // jasny, ciepły piasek: lekkie odszumienie koloru i podniesienie cieni (piasek z przodu nie wpada w brąz)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3,.59,.11))), diffuseColor.rgb, .42);')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(1., .86, .66) * .16;');
+    };
+    var sandMesh = new T.Mesh(g, m); sandMesh.receiveShadow = true; scene.add(sandMesh);
     var sg = g.clone(); sg.setAttribute('aDepth', new T.BufferAttribute(dep, 1)); var sp = sg.attributes.position; for (i = 0; i < sp.count; i++) { if (sp.getY(i) > 0.02) continue; }
     var sh = new T.Mesh(sg, new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: uTime }, vertexShader: 'attribute float aDepth; varying float vD; varying vec3 vW; void main(){ vD=aDepth; vec4 w=modelMatrix*vec4(position.x,0.03,position.z,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
       fragmentShader: 'varying float vD; varying vec3 vW; uniform float uT; float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);} void main(){ if(vD<-0.02) discard; float d=clamp(vD,0.,2.2);' +
@@ -117,21 +157,35 @@
   }
 
   var TUN = { r: 3.7, y: 3.1, z0: 7, z1: -64 };
+  function tunR(a, zl) { var c = Math.cos(a), sn = Math.sin(a); return TUN.r + (fbm3(c * 1.5 + 3, sn * 1.5, zl * 0.25) - 0.5) * 1.8 + (fbm3(c * 4, sn * 4, zl * 0.9) - 0.5) * 0.55 + (fbm3(c * 10, sn * 10, zl * 2.2) - 0.5) * 0.18; }
+  function tunnelTable() { // tekstura promienia tunelu (kąt × z): skały są wycinane w shaderze od środka tunelu, więc nie wystają w ściany i nie ma szczelin
+    var NA = 512, NZ = 256, d = new Uint8Array(NA * NZ * 4), len = TUN.z0 - TUN.z1, i, j;
+    for (j = 0; j < NZ; j++) for (i = 0; i < NA; i++) { var a = (i / (NA - 1) - 0.5) * TAU, r = tunR(a, (j / (NZ - 1) - 0.5) * len), k = (j * NA + i) * 4; d[k] = Math.max(0, Math.min(255, Math.round((r - 1.5) / 4 * 255))); d[k + 3] = 255; }
+    var t = new T.DataTexture(d, NA, NZ, T.RGBAFormat); t.wrapS = T.RepeatWrapping; t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; return t;
+  }
   function buildMassif() {
-    var rm = new T.MeshStandardMaterial({ map: loadTex('rock_d', true, 1), normalMap: loadTex('rock_n', false, 1), roughnessMap: loadTex('rock_r', false, 1), roughness: 1, vertexColors: true, color: new T.Color(2.2, 1.9, 1.6), normalScale: new T.Vector2(2.0, 2.0), envMapIntensity: 1.8 });
+    var rm = rockMat = new T.MeshStandardMaterial({ map: loadTex('rock_d', true, 1), normalMap: loadTex('rock_n', false, 1), roughnessMap: loadTex('rock_r', false, 1), roughness: 1, vertexColors: true, color: new T.Color(2.2, 1.9, 1.6), normalScale: new T.Vector2(2.0, 2.0), envMapIntensity: 1.8 });
+    tunTex = tunnelTable(); var tz0 = TUN.z1, tzl = TUN.z0 - TUN.z1, tyy = TUN.y;
+    rm.onBeforeCompile = function (sh) {
+      sh.uniforms.uTun = { value: tunTex }; sh.uniforms.uTz = { value: new T.Vector3(tz0, tzl, tyy) };
+      sh.vertexShader = 'varying vec3 vWp;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = 'varying vec3 vWp; uniform sampler2D uTun; uniform vec3 uTz;\n' + sh.fragmentShader
+        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n { float tz = (vWp.z - uTz.x) / uTz.y; if (tz > 0.0 && tz < 1.0) { vec2 q = vWp.xy - vec2(0.0, uTz.z); float rr = 1.5 + texture2D(uTun, vec2(atan(q.y, q.x) / 6.2831853 + 0.5, tz)).r * 4.0; if (length(q) < rr - 0.04) discard; } }')
+        .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3,.59,.11))), diffuseColor.rgb, .6);');
+    };
     // tunel: wnętrze (BackSide), woda płynie dalej pod nim
-    var len = TUN.z0 - TUN.z1, tg = new T.CylinderGeometry(TUN.r, TUN.r, len, small ? 36 : 64, small ? 60 : 140, true), p, i, col, uv;
+    var len = TUN.z0 - TUN.z1, RS = small ? 36 : 64, tg = new T.CylinderGeometry(TUN.r, TUN.r, len, RS, small ? 60 : 140, true), p, i, col, uv;
     tg.rotateX(Math.PI / 2); p = tg.attributes.position; col = new Float32Array(p.count * 3); uv = new Float32Array(p.count * 2);
     for (i = 0; i < p.count; i++) {
-      var x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(y, x), n = (fbm(a * 2.2 + 3, z * 0.25) - 0.5) * 1.8 + (fbm(a * 6, z * 0.9) - 0.5) * 0.55 + (fbm(a * 15, z * 2.2) - 0.5) * 0.18, rr = Math.hypot(x, y) + n;
-      p.setXYZ(i, Math.cos(a) * rr, Math.sin(a) * rr, z); var zz = z + len / 2, moss = Math.max(0, 1 - Math.abs(zz) / 10) * 0.7 + Math.max(0, 1 - Math.abs(zz - len) / 8) * 0.5, dk = 0.55 + 0.4 * fbm(a * 4 + 9, z * 0.5);
-      col[i * 3] = dk - moss * 0.25; col[i * 3 + 1] = dk * 0.92 + moss * 0.1; col[i * 3 + 2] = dk * 0.8 - moss * 0.3; uv[i * 2] = a * 3.4; uv[i * 2 + 1] = z * 0.42;
+      var x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(y, x), rr = tunR(a, z);
+      p.setXYZ(i, Math.cos(a) * rr, Math.sin(a) * rr, z); var zz = z + len / 2, moss = Math.max(0, 1 - Math.abs(zz) / 10) * 0.7 + Math.max(0, 1 - Math.abs(zz - len) / 8) * 0.5, dk = 0.55 + 0.4 * fbm3(Math.cos(a) * 2.5 + 9, Math.sin(a) * 2.5, z * 0.5);
+      col[i * 3] = dk - moss * 0.25; col[i * 3 + 1] = dk * 0.92 + moss * 0.1; col[i * 3 + 2] = dk * 0.8 - moss * 0.3; uv[i * 2] = (i % (RS + 1)) / RS * 21; uv[i * 2 + 1] = z * 0.42;
     }
     tg.setAttribute('color', new T.BufferAttribute(col, 3)); tg.setAttribute('uv', new T.BufferAttribute(uv, 2)); tg.computeVertexNormals();
-    tunMat = new T.MeshStandardMaterial({ map: rm.map, normalMap: rm.normalMap, roughnessMap: rm.roughnessMap, roughness: 1, vertexColors: true, side: T.BackSide, envMapIntensity: 0.25, color: 0xfff0e0, normalScale: new T.Vector2(2.4, 2.4) });
+    tunMat = new T.MeshStandardMaterial({ map: rm.map, normalMap: rm.normalMap, roughnessMap: rm.roughnessMap, roughness: 1, vertexColors: true, side: T.BackSide, envMapIntensity: 0.25, color: 0xf6ece2, normalScale: new T.Vector2(2.4, 2.4) });
     tunMat.userData.uIn = { value: 0 };
     tunMat.onBeforeCompile = function (sh) { // wilgoć i połysk przy wodzie + kaustyki z odbicia wody na ścianach
-      sh.uniforms.uT = uTime; sh.uniforms.uIn = tunMat.userData.uIn;
+      sh.uniforms.uT = uTime; sh.uniforms.uIn = tunMat.userData.uIn; sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3,.59,.11))), diffuseColor.rgb, .3);').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directDiffuse *= .38; reflectedLight.directSpecular *= .6; reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(.04, .16, .19) * smoothstep(3.4, .2, vWp.y);');
       sh.vertexShader = 'varying vec3 vWp;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = 'varying vec3 vWp; uniform float uT; uniform float uIn;\n float ch(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} float cn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(ch(i),ch(i+vec2(1,0)),f.x),mix(ch(i+vec2(0,1)),ch(i+vec2(1,1)),f.x),f.y);}\n float caus(vec2 p){ float a=cn(p+uT*.35), b=cn(p*1.7-uT*.27+3.1), c=cn(p*2.9+uT*.2+7.7); float v=1.-abs(a+b*.7-c*.9); return pow(clamp(v,0.,1.),9.); }\n' + sh.fragmentShader
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n float wet = 1.0 - smoothstep(0.3, 2.8, vWp.y); roughnessFactor = mix(roughnessFactor, 0.1, wet * 0.9);')
@@ -148,10 +202,10 @@
     ];
     var dummy = new T.Object3D(), veg = [], vc = 0;
     R2.forEach(function (s) {
-      var gm = rockGeo(1, s[6] * 3.1, true), m = new T.Mesh(gm, rm); m.scale.set(s[3], s[4], s[5]); m.position.set(s[0], s[1], s[2]); m.rotation.y = s[6]; scene.add(m);
+      var gm = rockGeo(1, s[6] * 3.1, true), m = new T.Mesh(gm, rm); m.scale.set(s[3], s[4], s[5]); m.position.set(s[0], s[1], s[2]); m.rotation.y = s[6]; m.castShadow = m.receiveShadow = !!o.shadow; scene.add(m);
       if (true) { // roślinność na wierzchu: krzaki i paprocie z liści palm w małej skali
         m.updateMatrixWorld(true); var pos = gm.attributes.position, nrm = gm.attributes.normal, n = 0, tries = 0, wv = new T.Vector3();
-        while (n < (small ? 8 : 22) && tries++ < 600) { var ix = (rnd() * pos.count) | 0; if (nrm.getY(ix) < 0.6) continue; wv.fromBufferAttribute(pos, ix).applyMatrix4(m.matrixWorld); if (Math.abs(wv.x) < 5 && wv.z < 8 && wv.z > -66 && wv.y < 9) continue; veg.push([wv.x, wv.y - 0.15, wv.z, rnd() * TAU, 0.7 + rnd() * 0.8]); n++; }
+        while (n < (small ? 8 : 22) && tries++ < 600) { var ix = (rnd() * pos.count) | 0; if (nrm.getY(ix) < 0.6) continue; wv.fromBufferAttribute(pos, ix).applyMatrix4(m.matrixWorld); if (wv.z < 9 && wv.z > -67 && Math.hypot(wv.x, wv.y - TUN.y) < tunR(Math.atan2(wv.y - TUN.y, wv.x), wv.z - (TUN.z0 + TUN.z1) / 2) + 6.5) continue; veg.push([wv.x, wv.y - 0.15, wv.z, rnd() * TAU, 0.7 + rnd() * 0.8]); n++; }
       }
     });
     // krzewy na skałach + zwisające liście nad wlotem i wylotem
@@ -170,7 +224,7 @@
   }
 
   /* ---------- miejsce na zdjęcie plaży (render Patryka): płaszczyzna w tle laguny z parallaxem, wtapiana w wodę i mgłę ---------- */
-  var PHOTO = { aspect: 2.4, horizon: 0.55, z: -262, gain: 1.9 }; // proporcje szer./wys., horyzont na 55% wysokości od góry
+  var PHOTO = { aspect: 2.4, horizon: 0.6, z: -262, gain: 1.9 }; // proporcje szer./wys., horyzont na 55% wysokości od góry
   function buildPhoto() {
     var tex = canvasTex(1536, 640, function (c, w, h) { // placeholder: odległy brzeg o zachodzie (zastąpiony przez zdjęcie z assets/plaza/)
       var hz = h * PHOTO.horizon, g = c.createLinearGradient(0, 0, 0, hz); g.addColorStop(0, '#3b3d78'); g.addColorStop(0.45, '#c26a7a'); g.addColorStop(0.8, '#ffa760'); g.addColorStop(1, '#ffd08a'); c.fillStyle = g; c.fillRect(0, 0, w, hz);
@@ -206,17 +260,18 @@
     var bark = canvasTex(128, 256, function (c, w, h) { c.fillStyle = '#6b4a2b'; c.fillRect(0, 0, w, h); for (var i = 0; i < 18; i++) { c.fillStyle = 'rgba(30,18,8,' + (0.25 + rnd() * 0.25) + ')'; c.fillRect(0, i * (h / 18) + rnd() * 4, w, 4 + rnd() * 4); } });
     bark.wrapS = bark.wrapT = T.RepeatWrapping; bark.repeat.set(2, 6);
     var leaf = canvasTex(256, 512, function (c, w, h) { c.clearRect(0, 0, w, h); c.strokeStyle = '#27561f'; c.lineWidth = 3; c.beginPath(); c.moveTo(w / 2, h); c.lineTo(w / 2, 0); c.stroke();
-      for (var i = 0; i < 46; i++) { var y = h - i * (h / 46) - 6, len = (w / 2 - 6) * Math.sin(Math.PI * Math.min(1, (i / 46) * 0.9 + 0.1)); for (var s = -1; s <= 1; s += 2) { var g = c.createLinearGradient(w / 2, y, w / 2 + s * len, y - 26); g.addColorStop(0, '#2a6b25'); g.addColorStop(1, '#9ad24c'); c.strokeStyle = g; c.lineWidth = 8; c.beginPath(); c.moveTo(w / 2, y); c.quadraticCurveTo(w / 2 + s * len * 0.6, y - 6, w / 2 + s * len, y - 30); c.stroke(); } } });
-    frondMat = new T.MeshStandardMaterial({ map: leaf, alphaTest: 0.35, side: T.DoubleSide, roughness: 0.5, color: 0xffffff });
+      for (var i = 0; i < 46; i++) { var y = h - i * (h / 46) - 6, len = (w / 2 - 6) * Math.sin(Math.PI * Math.min(1, (i / 46) * 0.9 + 0.1)); for (var s = -1; s <= 1; s += 2) { var g = c.createLinearGradient(w / 2, y, w / 2 + s * len, y - 26); g.addColorStop(0, '#2a6b25'); g.addColorStop(1, '#9ad24c'); c.strokeStyle = g; c.lineWidth = 11; c.beginPath(); c.moveTo(w / 2, y); c.quadraticCurveTo(w / 2 + s * len * 0.6, y - 6, w / 2 + s * len, y - 30); c.stroke(); } } });
+    var direct = o.msaa !== false && (small || o.post === false); // a2c działa tylko z MSAA na ekranie (bez post-processingu)
+    frondMat = new T.MeshStandardMaterial({ map: leaf, alphaTest: direct ? 0.5 : 0.42, alphaToCoverage: direct, side: T.DoubleSide, roughness: 0.5, color: 0xffffff }); // alphaToCoverage + MSAA: liście bez poszarpanych krawędzi i bez mory
     frondMat.onBeforeCompile = function (sh) { sh.uniforms.uTime = uTime; sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n float sw = pow(uv.y, 1.6); transformed.x += sin(uTime*1.1 + position.z*0.9 + instanceMatrix[3].x) * 0.1 * sw; transformed.y += sin(uTime*1.5 + position.z*1.3) * 0.06 * sw;'); };
     var trunkMat = new T.MeshStandardMaterial({ map: bark, roughness: 0.9 }), fg = FROND_G = frondGeometry(3.6, 0.95), dummy = new T.Object3D();
     var spots = small ? [[-10, -108, 1], [9, -113, 1.1], [0, -118, 0.9]] : [[-12, -106, 1], [-4, -112, 1.15], [8, -108, 1], [14, -114, 0.9], [2, -120, 1.05], [-16, -116, 0.85]];
     spots.forEach(function (s, pi) {
       var gy = isleH(s[0], s[1]), h = (6.6 + rnd() * 2) * s[2], base = new T.Vector3(s[0], gy - 0.1, s[1]), lean = (pi % 2 ? -1 : 1) * (1.2 + rnd() * 1.6), top = base.clone().add(new T.Vector3(lean, h, (rnd() - 0.5) * 1.2)), mid = base.clone().add(new T.Vector3(lean * 0.2, h * 0.55, 0));
-      scene.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([base, mid, top]), 24, 0.2 * s[2], 9, false), trunkMat));
+      var trunk = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([base, mid, top]), 24, 0.2 * s[2], 9, false), trunkMat); trunk.castShadow = !!o.shadow; scene.add(trunk);
       var nf = small ? 9 : 13, inst = new T.InstancedMesh(fg, frondMat, nf);
       for (var i = 0; i < nf; i++) { dummy.position.copy(top); dummy.rotation.set(-0.35 + rnd() * 0.5, i / nf * TAU + rnd() * 0.3, 0); dummy.rotation.order = 'YXZ'; var sc = (0.85 + rnd() * 0.45) * s[2]; dummy.scale.set(sc, sc, sc); dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix); }
-      inst.frustumCulled = false; scene.add(inst);
+      inst.frustumCulled = false; inst.castShadow = !!o.shadow; scene.add(inst);
       var bush = new T.InstancedMesh(fg, frondMat, 6); for (i = 0; i < 6; i++) { dummy.position.set(base.x + (rnd() - 0.5) * 0.4, base.y + 0.25, base.z + (rnd() - 0.5) * 0.4); dummy.rotation.set(-0.2 + rnd() * 0.3, i / 6 * TAU, 0); dummy.rotation.order = 'YXZ'; var bs = 0.32 + rnd() * 0.2; dummy.scale.set(bs, bs, bs); dummy.updateMatrix(); bush.setMatrixAt(i, dummy.matrix); } bush.frustumCulled = false; scene.add(bush);
     });
   }
@@ -233,7 +288,7 @@
       var w1 = new T.Mesh(new T.PlaneGeometry(1.2, 0.9), win); w1.position.set(0, 2.9, 1.61); g.add(w1);
       for (var k = 0; k < 4; k++) { var pile = new T.Mesh(new T.CylinderGeometry(0.14, 0.14, 3.2, 6), wood); pile.position.set(k % 2 ? 3 : -3, 0, k < 2 ? 2.1 : -2.1); g.add(pile); }
       var jet = new T.Mesh(new T.BoxGeometry(1.1, 0.16, 26), wood); jet.position.set(q[0] < 0 ? 4.5 : -4.5, 1.45, 14 * (q[1] < -110 ? 1 : -1) * 0 + 12); jet.rotation.y = 0; g.add(jet);
-      scene.add(g);
+      g.traverse(function (c) { if (c.isMesh && c.material !== win) c.castShadow = !!o.shadow; }); scene.add(g);
     });
   }
 
@@ -257,16 +312,18 @@
     var inside = sstep(12, 2, z) * (1 - sstep(-58, -69, z)); // 0 na zewnątrz, 1 w tunelu
     var sway = Math.sin(t * 0.35) * (0.5 - inside * 0.3), bob = Math.sin(t * 0.9) * 0.06;
     cam.position.set(sway + ptr.x * 0.5, 1.75 + bob - ptr.y * 0.2 + (curP > 0.86 ? (curP - 0.86) * 4 : 0), z); cam.lookAt(sway * 0.4 + ptr.x * 2, 2.8 + (inside > 0.5 ? 0 : 0.6) - ptr.y * 0.8, z - 30);
-    camLight.position.copy(cam.position); camLight.intensity = inside * 14;
+    camLight.position.copy(cam.position); camLight.intensity = inside * 26;
     R.toneMappingExposure = 0.44 + inside * 0.5; if (bloom) bloom.strength = 0.3 + sstep(-58, -66, z) * (1 - sstep(-66, -78, z)) * 0.55;
     exitGlow.material.opacity = 0.7 + inside * 0.3; exitGlow.scale.set(16 + (1 - sstep(-56, -64, z)) * 0, 14, 1);
     scene.fog.density = 0.0034 + inside * 0.004;
     tunMat.userData.uIn.value = inside; rays.mat.uniforms.uI.value = inside * (0.6 + 0.4 * sstep(-30, -58, z)); motes.material.opacity = 0.5 + inside * 0.45;
     water.material.uniforms.distortionScale.value = 2.4; water.material.uniforms.waterColor.value.setHex(inside > 0.5 ? 0x08707c : 0x0a96a4); water.material.uniforms.waterColor.value.lerp(new T.Color(0x0a96a4), 1 - inside);
-    if (photo) { photo.position.set(cam.position.x * 0.88, cam.position.y + (0.5 - PHOTO.horizon) * photo.userData.h, PHOTO.z); photoMat.uniforms.uA.value = sstep(0.8, 0.9, curP); }
+    if (photo) { photo.position.set(cam.position.x * 0.88, cam.position.y + (PHOTO.horizon - 0.5) * photo.userData.h, PHOTO.z); photoMat.uniforms.uA.value = sstep(0.8, 0.9, curP); }
     for (var i = 0; i < MN; i++) { var a = moteP[i * 4 + 3] + t * 0.15; motes.geometry.attributes.position.setXYZ(i, cam.position.x + moteP[i * 4] + Math.sin(a) * 0.6, 0.6 + ((moteP[i * 4 + 1] + t * 0.12 * (1 + (i % 3))) % 7), z + moteP[i * 4 + 2]); }
     motes.geometry.attributes.position.needsUpdate = true;
+    if (sunL && sunL.castShadow) { var tz = Math.round((z - 22) / 4) * 4; sunL.target.position.set(0, 3, tz); sunL.position.copy(sunDir).multiplyScalar(90).add(sunL.target.position); sunL.target.updateMatrixWorld(); } // mapa cieni podąża za kamerą (skok co 4 m, bez migotania)
     if (comp) comp.render(); else R.render(scene, cam);
   };
+  Y.state = function () { return { uA: photoMat.uniforms.uA.value, w: photoMat.uniforms.uTex.value.image && photoMat.uniforms.uTex.value.image.width, pos: photo.position.toArray(), scale: photo.scale.toArray(), cam: cam.position.toArray(), curP: curP }; }; // podgląd stanu (testy)
   Y.degrade = function () { var d = Y.getDpr(); if (d > 1) Y.setDpr(Math.max(1, d - 0.25)); else if (bloom && comp) { var k = comp.passes.indexOf(bloom); if (k >= 0) comp.passes.splice(k, 1); bloom = null; } };
 })();

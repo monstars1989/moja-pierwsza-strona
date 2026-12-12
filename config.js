@@ -13,13 +13,15 @@
   var gpuWeak = /swiftshader|llvmpipe|software|microsoft basic/i.test(gpu), gpuMid = /intel|uhd|iris|mali|adreno|powervr|apple (a|m)\d/i.test(gpu) && !/apple m(1|2|3|4)\s?(pro|max|ultra)/i.test(gpu);
 
   var TIERS = {
-    niski:  { q: 0.45, dpr2d: 1,    glDpr: 1,    gpuCap: 1,   video: 'plakat', particles: 0.4, post: false, msaa: false },
-    sredni: { q: 0.7,  dpr2d: 1.25, glDpr: 1.25, gpuCap: 1.25, video: '1080',  particles: 0.7, post: false, msaa: true },
-    wysoki: { q: 1,    dpr2d: 1.5,  glDpr: 2,    gpuCap: 2,   video: 'auto',  particles: 1,   post: true,  msaa: true },
-    ultra:  { q: 1.25, dpr2d: 2,    glDpr: 2.5,  gpuCap: 3,   video: '1440',  particles: 1.25, post: true, msaa: true }
+    // tex: rozmiar tekstur sceny jasnej (1k wbudowane, 2k i 4k doładowywane), aniso: filtrowanie anizotropowe, shadow: mapa cieni (0 = bez cieni), aa: FXAA w post-processingu
+    niski:  { q: 0.45, dpr2d: 1,    glDpr: 1,    gpuCap: 1,   video: 'plakat', particles: 0.4, post: false, msaa: false, tex: '1k', aniso: 4,  shadow: 0,    aa: false },
+    sredni: { q: 0.7,  dpr2d: 1.25, glDpr: 1.25, gpuCap: 1.25, video: '1080',  particles: 0.7, post: false, msaa: true,  tex: '1k', aniso: 8,  shadow: 0,    aa: false },
+    wysoki: { q: 1,    dpr2d: 1.5,  glDpr: 2,    gpuCap: 2,   video: 'auto',  particles: 1,   post: true,  msaa: true,  tex: '2k', aniso: 16, shadow: 2048, aa: true },
+    ultra:  { q: 1.25, dpr2d: 2,    glDpr: 2.5,  gpuCap: 3,   video: '1440',  particles: 1.25, post: true, msaa: true,  tex: '4k', aniso: 16, shadow: 4096, aa: true }
   };
   var order = ['niski', 'sredni', 'wysoki', 'ultra'];
   function pick() {
+    var m = /[?&]jakosc=(niski|sredni|wysoki|ultra)/.exec(location.search); if (m) return m[1];   // wymuszenie poziomu (testy): index.html?jakosc=ultra
     if (phone) return (cores >= 6 && mem >= 4 && !gpuWeak) ? 'sredni' : 'niski';
     if (gpuWeak || cores <= 4 || mem <= 4) return 'sredni';
     if (gpuMid && phys > 2600) return 'sredni';
@@ -35,7 +37,7 @@
   };
   function apply() {
     var t = TIERS[P.tier], s = P.small;
-    P.quality = t.q; P.post = t.post; P.msaa = t.msaa;
+    P.quality = t.q; P.post = t.post; P.msaa = t.msaa; P.tex = t.tex; P.aniso = t.aniso; P.shadow = t.shadow; P.aa = t.aa;
     P.dpr = Math.min(dpr, t.dpr2d);                       // płótna 2D
     P.glDpr = Math.min(dpr, t.glDpr);                     // WebGL (adaptacyjnie w dół)
     P.glDprMax = Math.min(dpr, t.gpuCap);                 // sufit dla dynamicznej rozdzielczości

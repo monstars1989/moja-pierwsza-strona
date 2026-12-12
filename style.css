@@ -211,6 +211,14 @@ html.splash #splash { position: fixed; inset: 0; z-index: 300; background: var(-
 .enter-mute { background: none; border: 1px solid rgba(127,183,200,.5); color: #7fb7c8; padding: 10px 20px; border-radius: var(--r-m); cursor: pointer; font-size: .85rem; min-height: 44px; }
 .enter-mute:hover { color: #fff; border-color: #fff; }
 .splash-hint { color: #4f7a88; font-size: .75rem; margin: 22px 0 0; }
+/* pas z robotem z kostek (ciemny): własny blok między sekcjami, bez tekstu na wierzchu */
+.kostki { position: relative; margin: 0; width: 100%; aspect-ratio: 21 / 9; max-height: 70vh; overflow: hidden; background: #02060d; z-index: 2; }
+.kostki img, .kostki video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 40%; }
+.kostki video { opacity: 0; transition: opacity .8s; } .kostki.vid video { opacity: 1; }
+.kostki::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(#02060d, transparent 18%, transparent 82%, #02060d); }
+:root[data-motyw="jasny"] .kostki { display: none; }
+/* okładka jasna: elementy .sj widoczne tylko w trybie jasnym (jasny.css) */
+.sj { display: none; }
 #intro { display: none; }
 .js #intro { position: fixed; inset: 0; z-index: 200; background: var(--boot-bg); display: flex; align-items: center; justify-content: center; transition: opacity .8s ease; }
 .js #intro.wait { visibility: hidden; }

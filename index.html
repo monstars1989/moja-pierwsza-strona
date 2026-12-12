@@ -50,8 +50,11 @@
   <canvas id="splashfx" aria-hidden="true"></canvas>
   <div class="splash-box">
     <p class="splash-title mono" aria-hidden="true">&gt;P<span>_</span></p>
+    <p class="sj sj-kicker" aria-hidden="true">Zatoka o zachodzie</p>
+    <p class="sj sj-title">Patryk</p>
+    <i class="sj sj-rule" aria-hidden="true"></i>
     <p class="splash-sub mono">portfolio · budowlanka · wykończenia · AI</p>
-    <button id="enter" type="button" class="enter mono">WEJDŹ (z dźwiękiem)</button>
+    <button id="enter" type="button" class="enter mono"><span class="d">WEJDŹ (z dźwiękiem)</span><span class="sj">Wpłyń z dźwiękiem</span></button>
     <button id="enter-mute" type="button" class="enter-mute mono">bez dźwięku</button>
     <p class="splash-hint mono" id="splash-hint">najlepiej w słuchawkach · dźwięk przestrzenny 3D</p>
   </div>
@@ -189,6 +192,11 @@
       </ul>
     </div>
   </section>
+
+  <figure class="kostki" id="kostki" aria-hidden="true" data-v="assets/wideo/kostki">
+    <img src="assets/wideo/kostki-poster-1920.webp" srcset="assets/wideo/kostki-poster-960.webp 960w, assets/wideo/kostki-poster-1920.webp 1920w" sizes="100vw" width="1920" height="823" alt="" loading="lazy" decoding="async">
+    <video muted loop playsinline preload="none" tabindex="-1"></video>
+  </figure>
 
   <section id="projekty" data-narr="projekty" aria-labelledby="h-p">
     <div class="wrap">
@@ -349,5 +357,6 @@
 <script src="audio.js"></script>
 <script src="agent.js"></script>
 <script src="script.js"></script>
+<script src="robocik.js"></script>
 </body>
 </html>

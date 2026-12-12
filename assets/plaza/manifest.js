@@ -1,1 +1,1 @@
-window.__PLAZA_SIZES=[];
+window.__PLAZA_SIZES=["1080", "1440", "4k"];

@@ -148,7 +148,7 @@
   var COLS = ['fx1', 'fx2', 'fx3'];
 
   /* strefy zakazane: prostokąty bloków tekstu, przycisków i menu (roboty ich unikają i latają pod nimi) */
-  var zones = [], zonesT = -1e9, ZSEL = '.top .nav, #ctl, .j-rail ol, .j-mark, h1, h2, h3, main p, .chips li, .btn, .j-btn, .j-tags li, .badge, .timeline li, #capt.on';
+  var zones = [], zonesT = -1e9, ZSEL = '.top .nav, #ctl, .j-rail ol, .j-mark, h1, h2, h3, main p, .chips li, .btn, .j-btn, .j-tags li, .badge, .timeline li, #capt.on, #guide .g-bot';
   function refreshZones(now) {
     if (now - zonesT < 60) return; zonesT = now; zones.length = 0;
     var els = document.querySelectorAll(ZSEL), i, rc;
@@ -432,7 +432,7 @@
   function loadZachod() {
     if (zachodLoading || reduce || !window.Nano) return; zachodLoading = true;
     function sc(src, cb) { var e = document.createElement('script'); e.src = src; e.onload = cb; e.onerror = function () { if (window.Zachod) Zachod.fail = true; }; document.head.appendChild(e); }
-    sc('assets/wyspa-tex.js', function () { sc('zachod.js', function () { Zachod.init({ N: window.Nano, canvas: isle3, small: small, W: W, H: H, dpr: GLDPR, msaa: CFG.msaa, post: CFG.post, photoSize: CFG.photo }); }); });
+    sc('assets/wyspa-tex.js', function () { sc('zachod.js', function () { Zachod.init({ N: window.Nano, canvas: isle3, small: small, W: W, H: H, dpr: GLDPR, msaa: CFG.msaa, post: CFG.post, photoSize: CFG.photo, aniso: CFG.aniso, shadow: CFG.shadow, aa: CFG.aa }); if (Zachod.ready && CFG.tex !== '1k') setTimeout(function () { var h = document.createElement('script'); h.src = 'assets/wyspa-tex-' + CFG.tex + '.js'; h.onload = function () { Zachod.upgrade(); }; h.onerror = function () {}; document.head.appendChild(h); }, 900); }); });
   }
   window.__loadZachod = loadZachod;
   /* ---------- jasny: postęp trasy z przewijania i podświetlenie stacji w menu ---------- */
@@ -562,6 +562,7 @@
     if (window.Agent && Agent.side) out.push({ k: 'pomocnik', l: Agent.side.x - Agent.side.r, t: Agent.side.y - Agent.side.r, r: Agent.side.x + Agent.side.r, b: Agent.side.y + Agent.side.r });
     for (i = 0; i < fighters.length; i++) { var ff = fighters[i], fr = 10 * ff.s; out.push({ k: 'mysliwiec', l: ff.x - fr, t: ff.y - fr, r: ff.x + fr, b: ff.y + fr }); }
     if (fly && fly.b.visible && fly.k > 0.5) out.push({ k: 'dron-4K', l: fly.x - 70, t: fly.y - 70, r: fly.x + 70, b: fly.y + 70 });
+    var gd = window.__guide && window.__guide(); if (gd) out.push({ k: 'przewodnik', l: gd.l, t: gd.t, r: gd.r, b: gd.b }); if (gd && gd.bub) out.push({ k: 'dymek-przewodnika', l: gd.bub.l, t: gd.bub.t, r: gd.bub.r, b: gd.bub.b });
     if (a && a.alpha > 0.1) out.push({ k: 'asystent', l: a.x - a.h * 0.28, t: a.y - a.h / 2, r: a.x + a.h * 0.28, b: a.y + a.h / 2 });
     return out;
   };
@@ -722,7 +723,48 @@
     if (f) return f[1 + ((i / n) * 90 | 0)] / 255;
     var b = window.Snd ? Snd.bass() : 0.3; return Math.max(0, 0.12 + 0.55 * b * (1 - i / n * 1.3) + 0.12 * Math.sin(t * 0.004 + i * 0.7));
   }
+  /* ---------- okładka jasna: zachód słońca nad zatoką, rysowany w 2D (ekran startowy i intro trybu jasnego) ---------- */
+  var JL = ['Dobry wieczór…', 'Słońce schodzi nad zatokę…', 'Płyniemy ku skale…', 'Wpływamy do jaskini…'];
+  function sunsetBG(c, t, k, bass) { // k: 0..1 postęp (słońce niżej), bass: 0..1 puls
+    var hz = Math.round(H * 0.6), m = Math.min(W, H), i, g, sxp = W * (W > 900 ? 0.7 : 0.5), syp = hz - m * (0.03 + 0.16 * (1 - k)), sr = m * 0.085;
+    g = c.createLinearGradient(0, 0, 0, hz); g.addColorStop(0, '#2d2455'); g.addColorStop(0.3, '#7a4a86'); g.addColorStop(0.58, '#e0707e'); g.addColorStop(0.82, '#f7a869'); g.addColorStop(1, '#ffd58f');
+    c.globalCompositeOperation = 'source-over'; c.fillStyle = g; c.fillRect(0, 0, W, hz + 1);
+    // cirrusy: długie, cienkie smugi w złocie i różu, dryfujące
+    for (i = 0; i < 9; i++) { var cy = hz * (0.16 + i * 0.085), cxx = ((i * 0.37 + t * 0.004 * (1 + i % 3 * 0.4)) % 1.4 - 0.2) * W, cw = W * (0.34 + (i % 4) * 0.08); c.fillStyle = 'rgba(' + (i % 2 ? '255,196,150' : '255,150,150') + ',' + (0.1 + (i % 3) * 0.03).toFixed(2) + ')'; c.beginPath(); c.ellipse(cxx, cy, cw, 3 + (i % 3) * 2.2, 0, 0, TAU); c.fill(); }
+    // słońce i poświata
+    c.globalCompositeOperation = 'lighter'; g = c.createRadialGradient(sxp, syp, 0, sxp, syp, m * (0.62 + bass * 0.12)); g.addColorStop(0, 'rgba(255,214,150,.78)'); g.addColorStop(0.2, 'rgba(255,160,110,.34)'); g.addColorStop(1, 'rgba(255,120,110,0)'); c.fillStyle = g; c.fillRect(0, 0, W, hz);
+    c.globalCompositeOperation = 'source-over'; g = c.createRadialGradient(sxp, syp, sr * 0.2, sxp, syp, sr); g.addColorStop(0, '#fff6d6'); g.addColorStop(0.8, '#ffe0a0'); g.addColorStop(1, 'rgba(255,214,140,0)'); c.fillStyle = g; c.beginPath(); c.arc(sxp, syp, sr, 0, TAU); c.fill();
+    // woda: turkus, w oddali złota
+    g = c.createLinearGradient(0, hz, 0, H); g.addColorStop(0, '#f2b878'); g.addColorStop(0.06, '#4cc7bd'); g.addColorStop(0.45, '#12808d'); g.addColorStop(1, '#0a4a62'); c.fillStyle = g; c.fillRect(0, hz, W, H - hz);
+    // odbicie słońca: poziome kreski, szersze ku dołowi
+    var rows = small ? 26 : 46; c.globalCompositeOperation = 'lighter'; // odbicie pod słońcem
+    for (i = 0; i < rows; i++) { var u = i / rows, y = hz + 2 + u * u * (H - hz) * 0.95, w = (m * 0.05 + u * m * 0.34) * (0.6 + 0.4 * Math.sin(t * 1.2 + i * 1.7)), x = sxp + Math.sin(t * 0.9 + i * 2.1) * (6 + u * 26); c.fillStyle = 'rgba(255,' + (205 - u * 40 | 0) + ',' + (130 - u * 50 | 0) + ',' + ((0.5 - u * 0.32) * (0.7 + bass * 0.5)).toFixed(3) + ')'; c.fillRect(x - w / 2, y, w, 1.5 + u * 3); }
+    // drobne fale
+    c.strokeStyle = 'rgba(255,255,255,.16)'; c.lineWidth = 1; for (i = 0; i < (small ? 10 : 22); i++) { var wy = hz + 8 + (i * 61 % 100) / 100 * (H - hz - 10), wx = (i * 173 + t * (6 + i % 5 * 3)) % (W + 120) - 60; c.beginPath(); c.moveTo(wx, wy); c.lineTo(wx + 26 + i % 4 * 10, wy); c.stroke(); }
+    // złote pyłki (bokeh)
+    for (i = 0; i < (small ? 18 : 36); i++) { var bx = ((i * 0.6180339 + t * 0.006 * (1 + i % 3)) % 1) * W, by = H - (((i * 0.3819 + t * 0.012 * (0.6 + i % 4 * 0.25)) % 1) * H * 0.9), br = 2 + (i % 5) * 1.8; c.fillStyle = 'rgba(255,226,170,' + (0.1 + (i % 4) * 0.04).toFixed(2) + ')'; c.beginPath(); c.arc(bx, by, br, 0, TAU); c.fill(); }
+    // winieta
+    c.globalCompositeOperation = 'source-over'; g = c.createRadialGradient(W / 2, H * 0.55, m * 0.45, W / 2, H * 0.55, Math.max(W, H) * 0.75); g.addColorStop(0, 'rgba(40,14,52,0)'); g.addColorStop(1, 'rgba(40,14,52,.42)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  }
+  function drawIntroLight(dt) {
+    var bass = window.Snd ? Snd.bass() : 0.3, pr = Math.min(introT / INTRO_MS, 1), hz = Math.round(H * 0.6), m = Math.min(W, H), i, dts = dt * 0.001;
+    sunsetBG(ix, introT * 0.001 + 3, pr, bass);
+    // widmo jako złote iskry na wodzie i unoszące się pyłki z uderzeń basu
+    var nb = small ? 14 : 26; ix.globalCompositeOperation = 'lighter';
+    for (i = 0; i < nb; i++) { var sp = specAt(i, nb, introT), yy = hz + 10 + (i / nb) * (H - hz) * 0.8, ww = m * (0.06 + sp * 0.5) * (0.4 + i / nb); ix.fillStyle = 'rgba(255,214,150,' + (0.12 + sp * 0.5).toFixed(2) + ')'; ix.fillRect(W / 2 - ww / 2, yy, ww, 1.5 + sp * 3); }
+    ix.fillStyle = 'rgba(255,236,190,.9)';
+    for (i = 0; i < NI; i++) { if (iL[i] <= 0) continue; iL[i] -= dts; iX[i] += iVX[i] * dts; iY[i] += iVY[i] * dts - 14 * dts; iVX[i] *= 0.97; iVY[i] *= 0.97; ix.globalAlpha = Math.min(1, iL[i]) * 0.8; ix.beginPath(); ix.arc(iX[i], iY[i], 1.8, 0, TAU); ix.fill(); }
+    ix.globalAlpha = 1; ix.globalCompositeOperation = 'source-over';
+    introTail(pr);
+  }
+  function introTail(pr) { // pasek, napisy i wlot w scenę (wspólne dla obu motywów)
+    var L = dark ? lines : JL; bar.style.width = (pr * 100) + '%';
+    var li = Math.min(Math.floor(pr * L.length), L.length - 1); introEl.textContent = L.slice(0, li + 1).join('\n');
+    var rem = INTRO_MS - introT; if (rem < 1400) { var z = 1 - rem / 1400; inc.style.transform = 'scale(' + (1 + z * z * (dark ? 2.4 : 0.35)).toFixed(3) + ')'; intro.style.opacity = String(Math.max(0, 1 - z * z * 0.9)); }
+    if (introT >= INTRO_MS) endIntro(false);
+  }
   function drawSplash(dt) {
+    if (!dark) { sunsetBG(sx, performance.now() * 0.001, 0.15, window.Snd ? Snd.bass() : 0); return; }
     sx.fillStyle = '#02040a'; sx.fillRect(0, 0, W, H); sx.globalCompositeOperation = 'lighter';
     var t = performance.now() * 0.001, n = small ? 40 : 90, i;
     for (i = 0; i < n; i++) { var a = i * 2.399, r = (0.08 + ((i * 0.618) % 1) * 0.55) * Math.min(W, H) + Math.sin(t * 0.4 + i) * 12, ang = a + t * (0.05 + (i % 5) * 0.01); sx.fillStyle = 'rgba(25,240,255,' + (0.15 + 0.25 * ((i % 7) / 7)).toFixed(2) + ')'; sx.fillRect(W / 2 + Math.cos(ang) * r * 1.5, H / 2 + Math.sin(ang) * r * 0.9, 2, 2); }
@@ -731,6 +773,7 @@
   }
   function drawIntro(dt) {
     introT += dt;
+    if (!dark) { drawIntroLight(dt); return; }
     var bass = window.Snd ? Snd.bass() : 0.3, hi = window.Snd ? Snd.high() : 0.2, cx = W / 2, cy = H / 2, m = Math.min(W, H), i, k;
     ix.globalCompositeOperation = 'source-over'; ix.fillStyle = '#02040a'; ix.fillRect(0, 0, W, H);
     var a = 0.5 * Math.sin(introT * 0.0006), ca = Math.cos(a), sa = Math.sin(a), D = W * 0.9;
@@ -768,11 +811,7 @@
     ix.globalAlpha = 1;
     if (flashI > 0.01) { ix.globalCompositeOperation = 'lighter'; ix.fillStyle = 'rgba(120,230,255,' + (flashI * 0.22).toFixed(3) + ')'; ix.fillRect(0, 0, W, H); flashI *= Math.pow(0.02, dts); }
     ix.globalCompositeOperation = 'source-over';
-    var pr = Math.min(introT / INTRO_MS, 1); bar.style.width = (pr * 100) + '%';
-    var li = Math.min(Math.floor(pr * lines.length), lines.length - 1); introEl.textContent = lines.slice(0, li + 1).join('\n');
-    // kamera wlatuje w mózg: ostatnie 1,4 s – powiększenie i rozjaśnienie
-    var rem = INTRO_MS - introT; if (rem < 1400) { var z = 1 - rem / 1400; inc.style.transform = 'scale(' + (1 + z * z * 2.4).toFixed(3) + ')'; intro.style.opacity = String(Math.max(0, 1 - z * z * 0.9)); }
-    if (introT >= INTRO_MS) endIntro(false);
+    introTail(Math.min(introT / INTRO_MS, 1)); // kamera wlatuje w mózg: ostatnie 1,4 s – powiększenie i rozjaśnienie
   }
   function beginIntro(snd) {
     if (introStarted) return; introStarted = true;
@@ -837,4 +876,14 @@
   function start() { if (running) return; running = true; last = performance.now(); requestAnimationFrame(frame); }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) start(); });
   start();
+  /* pas z robotem z kostek (ciemny): film ładowany leniwie dopiero przy zbliżeniu, webm albo mp4, 720p / 360p (telefon); „ogranicz ruch” i brak IntersectionObserver: sam plakat */
+  (function () {
+    var fg = document.getElementById('kostki'), v = fg && fg.querySelector('video'); if (!v || reduce || !('IntersectionObserver' in window)) return;
+    var loaded = false, io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (!loaded && e.isIntersecting) { loaded = true; var ext = v.canPlayType('video/webm; codecs="vp9"') ? '.webm' : '.mp4', res = (innerWidth < 800 || CFG.video === 'plakat') ? '360' : '720'; v.src = fg.dataset.v + '-' + res + ext; v.addEventListener('playing', function () { fg.classList.add('vid'); }); }
+        if (loaded) { if (e.isIntersecting && dark && !document.hidden) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } else v.pause(); }
+      });
+    }, { rootMargin: '300px 0px' }); io.observe(fg);
+  })();
 })();
