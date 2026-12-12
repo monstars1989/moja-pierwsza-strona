@@ -53,7 +53,7 @@
     el = document.createElement('div'); el.id = 'guide'; el.setAttribute('aria-hidden', 'true');
     el.innerHTML = '<div class="g-bub" role="presentation"><span class="g-txt"></span></div><div class="g-bot" title="Robocik-przewodnik">' + SVG + '</div>';
     document.body.appendChild(el); bub = el.querySelector('.g-bub'); bot = el.querySelector('.g-bot'); armR = el.querySelector('.g-arm-r');
-    bot.addEventListener('click', function () { say(curId || 'start', true); bot.classList.add('hop'); setTimeout(function () { bot.classList.remove('hop'); }, 700); });
+    bot.addEventListener('click', function () { if (G.gesture) G.gesture('hop'); say(curId || 'start', true); bot.classList.add('hop'); setTimeout(function () { bot.classList.remove('hop'); }, 700); });
     var s = document.createElement('style');
     s.textContent = '#guide{position:fixed;left:0;top:0;z-index:62;width:0;height:0;pointer-events:none;will-change:transform;transition:transform 1.1s cubic-bezier(.45,.05,.2,1);}' +
       '#guide .g-bot{position:absolute;left:0;top:0;width:var(--g-w,64px);height:calc(var(--g-w,64px)*1.24);pointer-events:auto;cursor:pointer;animation:g-bob 3.2s ease-in-out infinite;filter:drop-shadow(0 8px 10px rgba(0,0,0,.35));transition:transform .6s cubic-bezier(.3,.7,.2,1);}' +
@@ -75,8 +75,85 @@
       ':root[data-motyw="jasny"]{--g-body1:#fff6ea;--g-body2:#f2d6b8;--g-line:#8a5a3a;--g-trim:#d97a4b;--g-visor:#1d6670;--g-eye:#ffe2a8;--g-glow:#ffb86b;--g-ink:#2a1d26;--g-bubbg:linear-gradient(160deg,rgba(255,248,238,.97),rgba(255,234,214,.95));--g-bubline:rgba(201,122,43,.55);--g-bubsh:0 12px 30px rgba(60,20,40,.28);--g-font:"Source Sans 3","Segoe UI",system-ui,sans-serif;}' +
       ':root[data-motyw="jasny"] #guide .g-bub{font-family:"Cormorant Garamond",Georgia,serif;font-style:italic;font-weight:700;font-size:1.08rem;line-height:1.25;}' +
       '@media (max-width:700px){#guide{--g-w:46px;--g-bw:176px;}#guide .g-bub{font-size:.74rem;padding:8px 11px;}:root[data-motyw="jasny"] #guide .g-bub{font-size:.95rem;}}' +
+      '#guide.g3d .g-bot{--g-w:96px;height:calc(var(--g-w)*2.05);animation:none;filter:drop-shadow(0 10px 14px rgba(20,10,30,.35));}#guide.g3d .g-bot>svg{display:none}#guide .g-gl{width:100%;height:100%;display:block}' +
+      ':root[data-motyw="ciemny"] #guide.g3d .g-bot{filter:drop-shadow(0 0 14px rgba(25,240,255,.35)) drop-shadow(0 10px 14px rgba(0,0,0,.5));}' +
+      '@media (max-width:700px){#guide.g3d .g-bot{--g-w:60px;}}' +
       '@media print{#guide{display:none}}';
     document.head.appendChild(s);
+  }
+
+  /* ---------- przewodnik 3D: biały robot (ten sam model GLB co asystent, assets/asystent-*.js), ładowany leniwie ----------
+     Własne małe płótno WebGL w miejscu rysunku SVG (SVG zostaje jako zapas: brak WebGL, błąd modelu).
+     Poziomy z config.js: niski i telefon → lżejszy model (-tel), mniejsza rozdzielczość i 30 kl./s; wyższe → pełny model, 60 kl./s.
+     Światło: jasny tryb ciepły zachód (złoto i róż), ciemny chłodny błękit z cyjanową poświatą. */
+  var R3 = null;
+  function init3D() {
+    var cfg = window.PS_CFG || {}, lite = !!cfg.small || cfg.tier === 'niski' || cfg.tier === 'sredni', waited = 0, asked = false;
+    (function wait() {
+      if (window.Nano && Nano.GLTFLoader && window.__ASYSTENT) return make();
+      waited += 250;
+      if (waited > 2500 && !window.__ASYSTENT && !asked) { asked = true; var s = document.createElement('script'); s.src = lite ? 'assets/asystent-tel.js' : 'assets/asystent-pc.js'; s.async = true; document.head.appendChild(s); }
+      if (waited < 30000) setTimeout(wait, 250);
+    })();
+    function make() {
+      try {
+        var N = window.Nano, T = N.THREE, cv = document.createElement('canvas'); cv.className = 'g-gl';
+        var ren = new T.WebGLRenderer({ canvas: cv, alpha: true, antialias: !lite, powerPreference: 'low-power', premultipliedAlpha: true });
+        ren.setClearColor(0x000000, 0); ren.outputColorSpace = T.SRGBColorSpace; ren.toneMapping = T.ACESFilmicToneMapping; ren.toneMappingExposure = 1.05;
+        var sc = new T.Scene(), cam = new T.PerspectiveCamera(24, 0.5, 0.1, 20); cam.position.set(0, 0.56, 2.75); cam.lookAt(0, 0.5, 0);
+        var hemi = new T.HemisphereLight(0xffffff, 0x333333, 1.2), key = new T.DirectionalLight(0xffffff, 2.4), rim = new T.DirectionalLight(0xffffff, 2.2), fill = new T.PointLight(0xffffff, 0.8, 6);
+        key.position.set(-1.4, 2.2, 2.4); rim.position.set(1.6, 1.4, -2.2); fill.position.set(0.9, 0.4, 1.6); sc.add(hemi, key, rim, fill);
+        var glow = { value: new T.Color(0x19f0ff) }, gi = { value: 1 };
+        new N.GLTFLoader().setMeshoptDecoder(N.MeshoptDecoder).parse(b64(window.__ASYSTENT), '', function (g) {
+          var model = g.scene, holder = new T.Group(), rig = new T.Group(), bones = {}, rest = {};
+          model.traverse(function (o) {
+            if (o.isBone) { bones[o.name.toLowerCase()] = o; rest[o.name.toLowerCase()] = o.quaternion.clone(); }
+            if (!o.isMesh) return; o.frustumCulled = false;
+            var m = new T.MeshPhysicalMaterial({ map: o.material.map, metalness: 0.12, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.2 });
+            m.onBeforeCompile = function (sh) { // jasne części jak lakierowana ceramika, turkusowe linie świecą (kolor zależny od trybu)
+              sh.uniforms.uGlow = glow; sh.uniforms.uGi = gi;
+              sh.fragmentShader = 'uniform vec3 uGlow; uniform float uGi; float aG;\n' + sh.fragmentShader
+                .replace('#include <map_fragment>', '#include <map_fragment>\n vec3 cT = diffuseColor.rgb; aG = smoothstep(0.06, 0.2, (cT.g + cT.b) * 0.5 - cT.r);')
+                .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uGlow * aG * uGi;');
+            };
+            o.material = m;
+          });
+          var bb = new T.Box3().setFromObject(model), h = bb.max.y - bb.min.y; model.position.y -= bb.min.y; model.position.x -= (bb.max.x + bb.min.x) / 2; model.position.z -= (bb.max.z + bb.min.z) / 2;
+          rig.scale.setScalar(1 / h); rig.add(model); holder.add(rig); sc.add(holder);
+          var bot0 = el.querySelector('.g-bot'); bot0.appendChild(cv); el.classList.add('g3d');
+          R3 = { T: T, ren: ren, sc: sc, cam: cam, holder: holder, rig: rig, bones: bones, rest: rest, hemi: hemi, key: key, rim: rim, fill: fill, glow: glow, gi: gi, lite: lite,
+            q: new T.Quaternion(), e: new T.Euler(), cur: { ra: 0.1, la: -0.1, rf: 0, yaw: 0, hop: 0 }, gest: 'macha', gestT: 0, last: 0, mode: '' };
+          size3D(); requestAnimationFrame(loop3D);
+        }, function () {});
+      } catch (err) { R3 = null; }
+    }
+  }
+  function b64(s) { var bin = atob(s), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
+  function size3D() {
+    if (!R3) return; var b = el.querySelector('.g-bot'), w = b.offsetWidth || 70, h = b.offsetHeight || 150, dpr = Math.min(window.devicePixelRatio || 1, R3.lite ? 1.5 : 2);
+    R3.ren.setPixelRatio(dpr); R3.ren.setSize(w, h, false); R3.cam.aspect = w / h; R3.cam.updateProjectionMatrix();
+  }
+  function moodLights() { // ciepły zachód (jasny) / chłodny błękit z neonem (ciemny)
+    var m = active(); if (R3.mode === m) return; R3.mode = m;
+    if (m === 'jasny') { R3.hemi.color.set(0xffe2bd); R3.hemi.groundColor.set(0x6a3a4a); R3.hemi.intensity = 1.6; R3.key.color.set(0xffc58a); R3.key.intensity = 3.2; R3.rim.color.set(0xff7f8f); R3.rim.intensity = 2.6; R3.fill.color.set(0x7fe0d8); R3.fill.intensity = 0.7; R3.glow.value.set(0x5fe3d2); R3.gi.value = 0.9; R3.ren.toneMappingExposure = 1.2; }
+    else { R3.hemi.color.set(0xa9cfff); R3.hemi.groundColor.set(0x0a1424); R3.hemi.intensity = 1.0; R3.key.color.set(0xcfe6ff); R3.key.intensity = 2.2; R3.rim.color.set(0x19f0ff); R3.rim.intensity = 3.2; R3.fill.color.set(0x4f7dff); R3.fill.intensity = 0.9; R3.glow.value.set(0x19f0ff); R3.gi.value = 1.7; R3.ren.toneMappingExposure = 1.0; }
+  }
+  function bone3(n, x, y, z) { var b = R3.bones[n], r = R3.rest[n]; if (!b || !r) return; R3.e.set(x, y, z); R3.q.setFromEuler(R3.e); b.quaternion.copy(r).multiply(R3.q); }
+  G.gesture = function (g) { if (R3) { R3.gest = g; R3.gestT = 0; } };
+  function loop3D(now) {
+    if (!R3) return; requestAnimationFrame(loop3D);
+    if (document.hidden || !G.on || (R3.lite && now - R3.last < 32)) return; // telefon i słabsze poziomy: ~30 kl./s
+    var dt = Math.min(0.05, (now - (R3.last || now)) / 1000); R3.last = now; R3.gestT += dt; moodLights();
+    var c = R3.cur, g = R3.gest, t = now / 1000, k = Math.min(1, dt * 6), wave = Math.sin(t * 9), ra = 0.12, la = -0.12, rf = 0;
+    if (g === 'macha') { ra = 1.45; rf = 0.35 + wave * 0.3; } else if (g === 'wskazuje') { ra = 0.75 + (G.pointUp || 0) * 0.5; rf = 0.3; } else if (g === 'hop') { ra = 0.9; la = -0.9; }
+    if (R3.gestT > (g === 'wskazuje' ? 4.5 : 2.8) && g !== 'idle') R3.gest = 'idle';
+    c.ra += (ra - c.ra) * k; c.la += (la - c.la) * k; c.rf += (rf - c.rf) * k; c.hop += ((g === 'hop' && R3.gestT < 0.5 ? 0.08 : 0) - c.hop) * Math.min(1, dt * 10);
+    bone3('rightarm', c.ra, 0, 0); bone3('leftarm', c.la + Math.sin(t * 1.6) * 0.05, 0, 0); bone3('rightforearm', 0, 0, c.rf); bone3('leftforearm', 0, 0, 0);
+    var yawT = -0.35 + Math.sin(t * 0.5) * 0.08; // ciało zwrócone w stronę pokazywanego bloku (lustro poniżej wybiera stronę) c.yaw += (yawT - c.yaw) * Math.min(1, dt * 3);
+    bone3('neck', 0, Math.sin(t * 0.7) * 0.1, 0); bone3('head', 0.05 + Math.sin(t * 1.1) * 0.03, Math.sin(t * 0.45) * 0.15, 0);
+    R3.holder.scale.x = flip ? 1 : -1; R3.rig.rotation.y = c.yaw; // prawa ręka modelu zawsze po stronie bloku
+    R3.holder.position.y = Math.sin(t * 1.9) * 0.018 + c.hop; R3.holder.rotation.z = Math.sin(t * 0.9) * 0.025; // unoszenie się w powietrzu
+    R3.ren.render(R3.sc, R3.cam);
   }
 
   /* ---------- strefy zakazane (bloki tekstu, przyciski, menu, obrazki pomocników, sterowanie, napisy) ---------- */
@@ -140,7 +217,7 @@
     // jeśli blok jest po lewej – odwróć robota i wskazuj lewą ręką (lustro), kąt ręki w stronę środka bloku
     flip = tx < cxr; el.classList.toggle('flip', flip);
     var dx = Math.abs(tx - cxr), dy = ty - cyr, ang = Math.max(-62, Math.min(62, Math.atan2(dy, Math.max(dx, 40)) * 180 / Math.PI));
-    armR.style.transform = 'rotate(' + ang.toFixed(1) + 'deg)';
+    armR.style.transform = 'rotate(' + ang.toFixed(1) + 'deg)'; G.pointUp = -ang / 62; // 3D: ręka wyżej, gdy blok jest wyżej
     if (instant) { el.style.transition = 'none'; }
     el.style.transform = 'translate3d(' + Math.round(sp.x) + 'px,' + Math.round(sp.y) + 'px,0)';
     if (instant) { void el.offsetWidth; el.style.transition = ''; }
@@ -150,7 +227,7 @@
 
   function say(id, force) {
     var sec = current(), line = (LINES[active()] || LINES.ciemny)[id]; if (!sec || !line) return;
-    var res = pickSpot(sec, line); place(res, false); G.line = line; G.spot = res.spot;
+    var res = pickSpot(sec, line); place(res, false); G.line = line; G.spot = res.spot; if (G.gesture && !force) G.gesture(id === 'start' ? 'macha' : 'wskazuje'); /* 3D: wita machaniem, potem wskazuje sekcję */
     clearTimeout(bubT); bub.classList.remove('on'); // dymek pojawia się dopiero po dolocie robota
     if (res.spot && res.spot.mode !== 'none') { var t = bub.querySelector('.g-txt'), sp = res.spot; t.textContent = line; bubT = setTimeout(function () { if (spot !== sp) return; bub.classList.add('on'); bubT = setTimeout(function () { bub.classList.remove('on'); }, 3200 + line.length * 70); }, 1000); }
   }
@@ -174,7 +251,7 @@
   new MutationObserver(function () { if (G.on) { lastSec = ''; } }).observe(root, { attributes: true, attributeFilter: ['data-motyw'] });
 
   function begin() {
-    if (started) return; started = true; build(); G.on = true;
+    if (started) return; started = true; build(); G.on = true; init3D(); addEventListener('resize', function () { setTimeout(size3D, 120); });
     var sec = current(); if (sec) { // wlot z boku ekranu, potem pierwsza kwestia
       var rb = boxSize(); el.style.transition = 'none'; el.style.transform = 'translate3d(' + (-rb.w - 20) + 'px,' + Math.round(innerHeight * 0.55) + 'px,0)'; void el.offsetWidth; el.style.transition = '';
       setTimeout(function () { lastSec = sec.getAttribute('data-narr'); say(lastSec); }, 450);

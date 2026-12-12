@@ -137,6 +137,13 @@
   function buildWater() {
     water = new N.Water(new T.PlaneGeometry(30000, 30000), { textureWidth: small ? 256 : 512, textureHeight: small ? 256 : 512, waterNormals: loadTex('water_n', false, 1), sunDirection: sun.clone().normalize(), sunColor: 0xffa060, waterColor: 0x0a96a4, distortionScale: 2.4, fog: true, alpha: 1 });
     water.rotation.x = -Math.PI / 2; water.material.uniforms.size.value = 3.6; scene.add(water);
+    // laguna za wylotem (nastrój płycizn Malediwów): turkus przechodzący z odległością w lazur, kaustyki, Fresnel wody (rf0 ok. 0,035 zamiast 0,3):
+    // patrząc w dół woda jest przejrzysta i turkusowa, lustrem nieba staje się dopiero pod małym kątem
+    var wf = water.material.fragmentShader, wf0 = wf;
+    wf = wf.replace('void main() {', 'float lh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} float ln(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(lh(i),lh(i+vec2(1,0)),f.x),mix(lh(i+vec2(0,1)),lh(i+vec2(1,1)),f.x),f.y);}\n float lcaus(vec2 p, float t){ float a=ln(p+vec2(t*.31,t*.17)), b=ln(p*1.63-vec2(t*.23,-t*.29)+3.1), c=ln(p*2.71+vec2(-t*.19,t*.21)+7.7); float v=1.-abs(a+b*.72-c*.95-.38); return pow(clamp(v,0.,1.),' + (small ? '7.' : '9.') + '); }\nvoid main() {')
+      .replace('float rf0 = 0.3;', 'float lagK = smoothstep(-64.0, -80.0, worldPosition.z); float rf0 = mix(0.3, 0.035, lagK);')
+      .replace('vec3 scatter = max( 0.0, dot( surfaceNormal, eyeDirection ) ) * waterColor;', 'vec3 scatter = max( 0.0, dot( surfaceNormal, eyeDirection ) ) * waterColor;\n if (lagK > 0.001) { vec2 cp = worldPosition.xz * 0.42 + surfaceNormal.xz * 0.6; float cs = lcaus(cp, time * 0.9) + 0.55 * lcaus(cp * 1.9 + 4.0, time * 1.2); float dd = smoothstep(6.0, 90.0, distance); vec3 lag = mix(vec3(0.34, 0.95, 0.86), vec3(0.03, 0.48, 0.74), dd) * (0.62 + 0.38 * theta) + vec3(1.0, 0.96, 0.82) * cs * (1.0 - dd) * 0.55; scatter = mix(scatter, lag, lagK); }');
+    if (wf !== wf0 && wf.indexOf('lcaus(cp') > 0 && wf.indexOf('float lagK') > 0) { water.material.fragmentShader = wf; water.material.needsUpdate = true; }
   }
 
   /* ---------- wyspa z piasku + płycizna z pianą ---------- */
@@ -390,8 +397,8 @@
     scene.fog.color.copy(FOG_W).lerp(FOG_C, inside); /* mgła w tunelu chłodna i jasna, na zewnątrz ciepła */
     stepDrop(t, z, inside);
     R.toneMappingExposure = 0.44 + inside * (small ? 0.45 : 0.62); /* mniej prześwietlenia wylotu, zwłaszcza na telefonie */ if (bloom) bloom.strength = 0.3 + sstep(-58, -66, z) * (1 - sstep(-66, -78, z)) * 0.55;
-    exitGlow.material.opacity = small ? 0.45 + inside * 0.1 : 0.7 + inside * 0.3; exitGlow.scale.set(16 + (1 - sstep(-56, -64, z)) * 0, 14, 1);
-    scene.fog.density = 0.0034 + inside * 0.004;
+    exitGlow.material.opacity = (small ? 0.45 + inside * 0.1 : 0.7 + inside * 0.3) * sstep(-71, -55, z) * 0.8; /* gaśnie, zanim kamera do niego doleci (wcześniej biały kadr przy wylocie) */ exitGlow.scale.set(16 + (1 - sstep(-56, -64, z)) * 0, 14, 1);
+    scene.fog.density = 0.0034 + inside * 0.004 * (1 - sstep(-34, -58, z) * 0.85); /* przy wylocie mgła rzednie: ostre tło plaży */
     tunMat.userData.uIn.value = inside; var tq = Math.round(inside * 20) / 20; if (tq !== Y.tq) { Y.tq = tq; document.documentElement.style.setProperty('--j-tun', tq); } /* karty: w tunelu trochę mocniejsze szkło (kontrast), na plaży bardziej przejrzyste */
     rays.mat.uniforms.uI.value = inside * (0.6 + 0.4 * sstep(-30, -58, z)); motes.material.opacity = 0.5 + inside * 0.45;
     water.material.uniforms.distortionScale.value = 2.4; water.material.uniforms.waterColor.value.setHex(inside > 0.5 ? 0x08707c : 0x0a96a4); water.material.uniforms.waterColor.value.lerp(new T.Color(0x0a96a4), 1 - inside);
