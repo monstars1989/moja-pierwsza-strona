@@ -46,7 +46,7 @@
     try {
       R = new T.WebGLRenderer({ canvas: o.canvas, antialias: o.msaa !== false, powerPreference: 'high-performance' });
       aniso = Math.min(aniso, R.capabilities.getMaxAnisotropy()); R.setPixelRatio(o.dpr || (small ? 1.25 : Math.min(window.devicePixelRatio || 1, 2))); if (o.shadow) { R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; } R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 0.44; R.outputColorSpace = T.SRGBColorSpace;
-      scene = new T.Scene(); scene.fog = new T.FogExp2(0xf0a068, 0.0034); FOG_W = new T.Color(0xf0a068); FOG_C = new T.Color(0xcfe3ea);
+      scene = new T.Scene(); scene.fog = new T.FogExp2(0xf0a068, 0.0034); FOG_W = new T.Color(0xf0a068); FOG_C = new T.Color(0xb4cad4);
       cam = new T.PerspectiveCamera(50, 1, 0.3, 30000); cam.position.set(0, 1.7, 90);
       buildSky(); buildWater(); buildIsland(); buildPalms(); buildMassif(); buildBungalows(); buildMotes(); buildDrop(); buildPhoto(); lights();
       if (!small && o.post !== false) { comp = new N.EffectComposer(R); comp.addPass(new N.RenderPass(scene, cam)); bloom = new N.UnrealBloomPass(new T.Vector2(256, 256), 0.3, 0.7, 0.88); comp.addPass(bloom); comp.addPass(new N.OutputPass()); if (o.aa) comp.addPass(fxaaPass()); }
@@ -258,9 +258,20 @@
     var g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
   }
 
+  function taperedTrunk(curve, segs, rad, r0, r1) { // pień zwężający się ku górze, z rozszerzoną podstawą; v biegnie wzdłuż pnia (pierścienie kory)
+    var pos = [], uv = [], idx = [], i, j, up = new T.Vector3(0, 0, 1), L = curve.getLength();
+    for (i = 0; i <= segs; i++) {
+      var t = i / segs, c = curve.getPoint(t), tg = curve.getTangent(t), nx = new T.Vector3().crossVectors(tg, up); if (nx.lengthSq() < 1e-4) nx.set(1, 0, 0); nx.normalize(); var ny = new T.Vector3().crossVectors(tg, nx).normalize();
+      var r = r0 + (r1 - r0) * t + r0 * 0.7 * Math.exp(-t * 16);
+      for (j = 0; j <= rad; j++) { var a = j / rad * TAU, cs = Math.cos(a), sn = Math.sin(a); pos.push(c.x + (nx.x * cs + ny.x * sn) * r, c.y + (nx.y * cs + ny.y * sn) * r, c.z + (nx.z * cs + ny.z * sn) * r); uv.push(j / rad, t * L * 0.22); }
+      if (i < segs) for (j = 0; j < rad; j++) { var p = i * (rad + 1) + j, q = p + rad + 1; idx.push(p, q, p + 1, q, q + 1, p + 1); }
+    }
+    var g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  }
+
   function buildPalms() {
     var bark = canvasTex(256, 512, function (c, w, h) { var bg = c.createLinearGradient(0, 0, w, 0); bg.addColorStop(0, '#5a3d22'); bg.addColorStop(0.5, '#7d5a36'); bg.addColorStop(1, '#5a3d22'); c.fillStyle = bg; c.fillRect(0, 0, w, h); for (var i = 0; i < 44; i++) { var yy = i * (h / 44) + rnd() * 3; c.fillStyle = 'rgba(28,16,6,' + (0.35 + rnd() * 0.25) + ')'; c.fillRect(0, yy, w, 3 + rnd() * 3); c.fillStyle = 'rgba(200,160,110,.22)'; c.fillRect(0, yy + 6, w, 2); } for (i = 0; i < 260; i++) { c.fillStyle = 'rgba(25,14,6,' + (0.08 + rnd() * 0.14) + ')'; c.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2, 4 + rnd() * 10); } }); // pierścienie + włókna
-    bark.wrapS = bark.wrapT = T.RepeatWrapping; bark.repeat.set(2, 6);
+    bark.wrapS = bark.wrapT = T.RepeatWrapping; bark.repeat.set(2, 1);
     var leaf = canvasTex(512, 1024, function (c, w, h) { c.clearRect(0, 0, w, h); c.lineCap = 'round'; c.strokeStyle = '#2b5a22'; c.lineWidth = 12; c.beginPath(); c.moveTo(w / 2, h); c.lineTo(w / 2, 0); c.stroke(); // gruba żyłka środkowa
       var NL = 24; for (var i = 0; i < NL; i++) { var y = h - i * (h / NL) - 18, len = (w / 2 - 14) * Math.sin(Math.PI * Math.min(1, (i / NL) * 0.9 + 0.1)); for (var s = -1; s <= 1; s += 2) { var g = c.createLinearGradient(w / 2, y, w / 2 + s * len, y - 50); g.addColorStop(0, '#2a6b25'); g.addColorStop(0.55, '#4f9a33'); g.addColorStop(1, '#9ad24c'); c.strokeStyle = g; c.lineWidth = 27; c.beginPath(); c.moveTo(w / 2, y); c.quadraticCurveTo(w / 2 + s * len * 0.6, y - 14, w / 2 + s * len, y - 60); c.stroke(); c.strokeStyle = 'rgba(20,50,16,.55)'; c.lineWidth = 4; c.beginPath(); c.moveTo(w / 2, y); c.quadraticCurveTo(w / 2 + s * len * 0.6, y - 14, w / 2 + s * len * 0.96, y - 58); c.stroke(); } } }); // 24 szerokich listków: wyraźne, bez cienkich kresek
     leaf.generateMipmaps = true; leaf.minFilter = T.LinearMipmapLinearFilter; leaf.anisotropy = Math.max(4, aniso);
@@ -271,9 +282,11 @@
     var spots = small ? [[-10, -108, 1], [9, -113, 1.1], [0, -118, 0.9]] : [[-12, -106, 1], [-4, -112, 1.15], [8, -108, 1], [14, -114, 0.9], [2, -120, 1.05], [-16, -116, 0.85]];
     spots.forEach(function (s, pi) {
       var gy = isleH(s[0], s[1]), h = (6.6 + rnd() * 2) * s[2], base = new T.Vector3(s[0], gy - 0.1, s[1]), lean = (pi % 2 ? -1 : 1) * (1.2 + rnd() * 1.6), top = base.clone().add(new T.Vector3(lean, h, (rnd() - 0.5) * 1.2)), mid = base.clone().add(new T.Vector3(lean * 0.2, h * 0.55, 0));
-      var trunk = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([base, mid, top]), 24, 0.2 * s[2], 9, false), trunkMat); trunk.castShadow = !!o.shadow; scene.add(trunk);
+      var wph = rnd() * 6, pts = [], k; for (k = 0; k <= 5; k++) { var tk = k / 5; pts.push(new T.Vector3(base.x + lean * Math.pow(tk, 1.6) * 1.1 + Math.sin(tk * 3.4 + wph) * 0.32 * tk, base.y + h * tk, base.z + (top.z - base.z) * tk + Math.cos(tk * 2.6 + wph) * 0.22 * tk)); }
+      var tcurve = new T.CatmullRomCurve3(pts); top = tcurve.getPoint(1); // naturalny, lekko falisty pień (nie łuk)
+      var trunk = new T.Mesh(taperedTrunk(tcurve, 30, 10, 0.27 * s[2], 0.13 * s[2]), trunkMat); trunk.castShadow = !!o.shadow; scene.add(trunk);
       var nf = small ? 12 : 18, inst = new T.InstancedMesh(fg, frondMat, nf);
-      for (var i = 0; i < nf; i++) { dummy.position.copy(top); dummy.rotation.set(-0.35 + rnd() * 0.5, i / nf * TAU + rnd() * 0.3, 0); dummy.rotation.order = 'YXZ'; var sc = (0.85 + rnd() * 0.45) * s[2]; dummy.scale.set(sc, sc, sc); dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix); }
+      for (var i = 0; i < nf; i++) { dummy.position.copy(top); dummy.position.y += i * 0.012; dummy.rotation.set(-0.6 + rnd() * 0.85, i * 2.39996 + rnd() * 0.25, 0); /* różne kąty opadania i kąt złoty: liście nie leżą w jednej płaszczyźnie, bez z-fightingu i moiry */ dummy.rotation.order = 'YXZ'; var sc = (0.85 + rnd() * 0.45) * s[2]; dummy.scale.set(sc, sc, sc); dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix); }
       inst.frustumCulled = false; inst.castShadow = !!o.shadow; scene.add(inst);
       var bush = new T.InstancedMesh(fg, frondMat, 6); for (i = 0; i < 6; i++) { dummy.position.set(base.x + (rnd() - 0.5) * 0.4, base.y + 0.25, base.z + (rnd() - 0.5) * 0.4); dummy.rotation.set(-0.2 + rnd() * 0.3, i / 6 * TAU, 0); dummy.rotation.order = 'YXZ'; var bs = 0.32 + rnd() * 0.2; dummy.scale.set(bs, bs, bs); dummy.updateMatrix(); bush.setMatrixAt(i, dummy.matrix); } bush.frustumCulled = false; scene.add(bush);
     });
@@ -334,8 +347,8 @@
     water.material.uniforms.time.value = t * 0.85; /* fale płyną */
     scene.fog.color.copy(FOG_W).lerp(FOG_C, inside); /* mgła w tunelu chłodna i jasna, na zewnątrz ciepła */
     stepDrop(t, z, inside);
-    R.toneMappingExposure = 0.44 + inside * 0.72; if (bloom) bloom.strength = 0.3 + sstep(-58, -66, z) * (1 - sstep(-66, -78, z)) * 0.55;
-    exitGlow.material.opacity = 0.7 + inside * 0.3; exitGlow.scale.set(16 + (1 - sstep(-56, -64, z)) * 0, 14, 1);
+    R.toneMappingExposure = 0.44 + inside * (small ? 0.45 : 0.62); /* mniej prześwietlenia wylotu, zwłaszcza na telefonie */ if (bloom) bloom.strength = 0.3 + sstep(-58, -66, z) * (1 - sstep(-66, -78, z)) * 0.55;
+    exitGlow.material.opacity = small ? 0.45 + inside * 0.1 : 0.7 + inside * 0.3; exitGlow.scale.set(16 + (1 - sstep(-56, -64, z)) * 0, 14, 1);
     scene.fog.density = 0.0034 + inside * 0.004;
     tunMat.userData.uIn.value = inside; rays.mat.uniforms.uI.value = inside * (0.6 + 0.4 * sstep(-30, -58, z)); motes.material.opacity = 0.5 + inside * 0.45;
     water.material.uniforms.distortionScale.value = 2.4; water.material.uniforms.waterColor.value.setHex(inside > 0.5 ? 0x08707c : 0x0a96a4); water.material.uniforms.waterColor.value.lerp(new T.Color(0x0a96a4), 1 - inside);

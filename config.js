@@ -33,7 +33,7 @@
     tier: tierName, tiers: TIERS, gpu: gpu, physPx: phys,
     small: phone || tierName === 'niski' || tierName === 'sredni' && (cores <= 4 || innerWidth < 700),
     reduce: matchMedia('(prefers-reduced-motion: reduce)').matches,
-    audio: { music: 0.34, duck: 0.16, voice: 1.55, fx: 1, ambient: 0.09 } // mikser: poziomy i ducking w jednym miejscu
+    audio: { music: 0.15, duck: 0.16, voice: 1.55, fx: 1, ambient: 0.09 } // mikser: poziomy i ducking w jednym miejscu
   };
   function apply() {
     var t = TIERS[P.tier], s = P.small;

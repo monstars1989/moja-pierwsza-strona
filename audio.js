@@ -42,23 +42,36 @@
     if (p.positionX) { p.positionX.value = q[0]; p.positionY.value = q[1]; p.positionZ.value = q[2]; } else p.setPosition(q[0], q[1], q[2]);
   }
   // utwór zapętlony z crossfade (planowanie na zegarze AudioContext, więc zgrane także po wyciszeniu/wznowieniu)
-  var xfNext = 0, xfBuf = null, xfTimer = 0, XF = 2.5;
-  function xfSchedule() {
-    var dur = xfBuf.duration / musicRate, when = Math.max(xfNext, ac.currentTime + 0.05), src = ac.createBufferSource(), g = ac.createGain();
-    src.buffer = xfBuf; src.playbackRate.value = musicRate; src.connect(g); g.connect(musicGain);
+  // dwa podkłady: ciemny = utwor.mp3, jasny = 00 (podkład z dzwieki.js); każdy w pętli z crossfade, przy zmianie motywu przenikanie ~1,5 s.
+  // Poziomy wyrównane do wspólnego odniesienia -16 LUFS (utwor.mp3 -12,7 LUFS => x0,69; podkład 00 -16,4 LUFS => x1,0).
+  var trk = {}, XF = 2.5, THEME_XF = 1.5, NORM = { ciemny: 0.69, jasny: 1.0 };
+  function trkBuf(name) { return name === 'jasny' ? (bufs['00'] || bufs.utwor) : (bufs.utwor || bufs['00']); }
+  function xfSchedule(t) {
+    var dur = t.buf.duration / musicRate, when = Math.max(t.next, ac.currentTime + 0.05), src = ac.createBufferSource(), g = ac.createGain();
+    src.buffer = t.buf; src.playbackRate.value = musicRate; src.connect(g); g.connect(t.g);
     g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(1, when + XF); g.gain.setValueAtTime(1, when + dur - XF); g.gain.linearRampToValueAtTime(0, when + dur);
-    src.start(when); src.stop(when + dur + 0.1); xfNext = when + dur - XF;
+    src.start(when); src.stop(when + dur + 0.1); t.next = when + dur - XF;
+  }
+  function startTrack(name) {
+    if (trk[name]) return trk[name]; var b = trkBuf(name); if (!b) return null;
+    var t = trk[name] = { buf: b, g: ac.createGain(), next: ac.currentTime + 0.05, timer: 0, norm: (name === 'ciemny' && bufs.utwor) || (name === 'jasny' && !bufs['00']) ? NORM.ciemny : NORM.jasny };
+    t.g.gain.value = 0; t.g.connect(musicGain); xfSchedule(t); xfSchedule(t);
+    t.timer = setInterval(function () { if (ac && t.next - ac.currentTime < 6) xfSchedule(t); }, 1000); return t;
+  }
+  function setActive(name, instant) { // płynnie: aktywny utwór w górę, drugi w dół i po wyciszeniu zatrzymany
+    var tt = ac.currentTime, d = instant ? 0.05 : THEME_XF, on = startTrack(name); if (!on) return;
+    Object.keys(trk).forEach(function (k) {
+      var t = trk[k]; if (!t) return; t.g.gain.cancelScheduledValues(tt); t.g.gain.setValueAtTime(t.g.gain.value, tt);
+      if (k === name) t.g.gain.linearRampToValueAtTime(t.norm, tt + d);
+      else { t.g.gain.linearRampToValueAtTime(0, tt + d); setTimeout(function () { if (trk[k] === t && S.curTrack !== k) { clearInterval(t.timer); try { t.g.disconnect(); } catch (e) {} trk[k] = null; } }, d * 1000 + 300); }
+    });
+    S.curTrack = name;
   }
   function startMusic() {
     if (!S.on || bedSrc) return;
-    var b = bufs.utwor || bufs['00']; if (!b) return;
+    if (!trkBuf('ciemny')) return;
     musicGain.gain.cancelScheduledValues(ac.currentTime); musicGain.gain.setValueAtTime(0, ac.currentTime); musicGain.gain.linearRampToValueAtTime(ducked ? MUSIC_VOL * DUCK : MUSIC_VOL, ac.currentTime + 2);
-    if (bufs.utwor && b.duration > 10) {
-      xfBuf = b; xfNext = ac.currentTime + 0.05; bedSrc = { xf: true }; xfSchedule(); xfSchedule();
-      xfTimer = setInterval(function () { if (ac && xfNext - ac.currentTime < 6) xfSchedule(); }, 1000);
-      return;
-    }
-    bedSrc = ac.createBufferSource(); bedSrc.buffer = b; bedSrc.loop = true; bedSrc.connect(musicGain); bedSrc.start(0);
+    bedSrc = { xf: true }; setActive(mood ? 'jasny' : 'ciemny', true);
   }
 
   // pogłos dużej sali: impuls generowany w kodzie (szum z wykładniczym zanikiem, stereo)
@@ -101,7 +114,7 @@
     p.positionX && (p.positionX.value = (Math.random() - 0.5) * 12, p.positionY.value = 2 + Math.random() * 2, p.positionZ.value = -4);
     o.connect(g); g.connect(p); p.connect(fxGain); o.start(t); o.stop(t + 0.6);
   }
-  S.setMood = function (light) { mood = !!light; musicRate = 1; if (moodLP && ac) { var t = ac.currentTime; moodLP.frequency.cancelScheduledValues(t); moodLP.frequency.linearRampToValueAtTime(mood ? 1700 : 22000, t + 1.5); wetG.gain.linearRampToValueAtTime(mood ? (small ? 0.3 : 0.42) : (small ? 0.18 : 0.26), t + 1.5); } if (bedSrc && bedSrc.playbackRate) bedSrc.playbackRate.value = musicRate; if (S.on) { if (mood) startAmb(); else stopAmb(); } };
+  S.setMood = function (light) { mood = !!light; musicRate = 1; if (moodLP && ac) { var t = ac.currentTime; moodLP.frequency.cancelScheduledValues(t); moodLP.frequency.linearRampToValueAtTime(mood ? 7000 : 22000, t + 1.5); wetG.gain.linearRampToValueAtTime(mood ? (small ? 0.3 : 0.42) : (small ? 0.18 : 0.26), t + 1.5); } if (bedSrc && bedSrc.xf && ac) setActive(mood ? 'jasny' : 'ciemny'); /* osobny podkład na motyw, crossfade 1,5 s */ if (S.on) { if (mood) startAmb(); else stopAmb(); } };
   S.intro3D = function (ms) { i0 = performance.now(); iDur = ms; };
   S.setScroll = function (y) { scrollAng = y * 0.0016; };
   function orbit(now) {
@@ -229,6 +242,7 @@
     if (window.speechSynthesis) window.speechSynthesis.cancel(); S.stopVoice();
     ui(); document.dispatchEvent(new CustomEvent('snd:change', { detail: false }));
   };
+  document.addEventListener('visibilitychange', function () { if (!ac) return; try { if (document.hidden) ac.suspend(); else if (S.on) ac.resume(); } catch (e) {} }); // karta w tle: cisza i oszczędność baterii
   S.toggle = function () { if (S.on) S.disable(); else { S.enable(); try { ac && ac.resume(); } catch (e) {} } };
   if (btn) btn.addEventListener('click', function (e) { e.stopPropagation(); S.toggle(); });
   ui();

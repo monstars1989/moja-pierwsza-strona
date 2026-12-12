@@ -269,3 +269,5 @@ html:not(.intro) #intro { display: none !important; }
   #intro, #rb, #gl, #smoke, #splash, #curtain { display: none !important; }
   body::after { display: none !important; }
 }
+
+@media (max-width: 700px) { .snd-hint { display: none; } } /* podpowiedź pod przyciskiem dźwięku nie nachodzi na tekst kart */

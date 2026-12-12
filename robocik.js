@@ -80,7 +80,7 @@
   }
 
   /* ---------- strefy zakazane (bloki tekstu, przyciski, menu, obrazki pomocników, sterowanie, napisy) ---------- */
-  var AVOID_L = '.j-panel, .j-card, .j-rail ol, .j-mark, #ctl, #capt.on, .j-btn', AVOID_D = '.top .nav, #ctl, h1, h2, h3, main p, .chips li, .btn, .badge, .timeline li, .panel, .card, .helper, .hero-art, #capt.on, .term';
+  var AVOID_L = '.j-panel, .j-card, .j-rail ol, .j-mark, #ctl, #capt.on, .j-btn', AVOID_D = '.top .nav, #ctl, h1, h2, h3, main p, .chips li, .btn, .badge, .timeline li, .timeline, .panel, .card, .hero-text, .helper, .hero-art, #capt.on, .term';
   function active() { return root.dataset.motyw === 'jasny' ? 'jasny' : 'ciemny'; }
   function rects() {
     var out = [], q = document.querySelectorAll(active() === 'jasny' ? AVOID_L : AVOID_D), i, r, W = innerWidth, H = innerHeight;
@@ -121,11 +121,11 @@
     var tcx = (T.l + T.r) / 2, tcy = (T.t + T.b) / 2, pad = 10;
     for (y = 74; y <= H - rb.h - 10; y += step) for (x = 10; x <= W - rb.w - 10; x += step) {
       var rr = { l: x, t: y, r: x + rb.w, b: y + rb.h };
-      if (hitAny(rr, zs, pad)) continue;
+      if (hitAny(rr, zs, pad + 6)) continue;
       var dx = x + rb.w / 2 - tcx, dy = y + rb.h / 2 - tcy, dist = Math.hypot(dx, dy) + (current_spot_bias(x, y)), ok = false;
       if (txt) for (i = 0; i < BUBMODES.length; i++) {
         mode = BUBMODES[i]; var sp = { x: x, y: y, mode: mode }, lo = layout(sp, rb, bs), br = { l: x + lo.bx, t: y + lo.by, r: x + lo.bx + bs.w, b: y + lo.by + bs.h };
-        if (br.l < 6 || br.r > W - 6 || br.t < 70 || br.b > H - 6 || hitAny(br, zs, 8)) continue;
+        if (br.l < 6 || br.r > W - 6 || br.t < 70 || br.b > H - 6 || hitAny(br, zs, 14)) continue;
         if (!best || dist + i * 14 < best.d) best = { x: x, y: y, mode: mode, d: dist + i * 14, bx: lo.bx, by: lo.by }; ok = true; break;
       }
       if (!ok && (!bestRobotOnly || dist < bestRobotOnly.d)) bestRobotOnly = { x: x, y: y, mode: 'none', d: dist };

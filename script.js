@@ -19,7 +19,8 @@
   function afterCss(fn) { var l = document.getElementById('css-jasny'); if (!l || l.sheet) { fn(); return; } var done = false; function go() { if (!done) { done = true; fn(); } } l.addEventListener('load', go); setTimeout(go, 3500); }
   function setTheme(n) {
     root.dataset.motyw = n; try { localStorage.setItem('motyw', n); } catch (e) {} readColors(); afterCss(readColors);
-    window.scrollTo({ top: 0, behavior: 'instant' }); if (!dark && window.__ensureJasnyCss) window.__ensureJasnyCss();
+    window.scrollTo({ top: 0, behavior: 'instant' }); if (window.Zachod && Zachod.ready) { Zachod.setProgress(0); Zachod.snap(); } /* każda zmiana motywu: powrót na górę, kamera sceny 3D od razu na starcie */
+    if (!dark && window.__ensureJasnyCss) window.__ensureJasnyCss();
     if (window.__bgMedia) window.__bgMedia(); if (!dark && window.__loadZachod) window.__loadZachod();
     if (reduce) drawBG(0, true);
   }
